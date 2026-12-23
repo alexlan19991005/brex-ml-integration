@@ -2,6 +2,8 @@
 
 An original 60-minute Python mock interview for Brex preparation. All data is synthetic. No network, credentials, training, or dependencies required.
 
+[Browse the eight additional mocks](#eight-more-independent-ml-integration-mocks)
+
 ## Round 1 · Expense routing
 
 A finance team manually reviews employee expenses. A model already scores each expense. Implement `decide` in `policy.py` to automatically approve low-risk expenses and route the rest to a reviewer. Explain your reasoning as you work.
@@ -43,3 +45,18 @@ Effective immediately, expenses of $500 or more require review without a model c
 ## Debrief
 
 Can a reviewer reproduce a decision from your logs without seeing sensitive expense details? What if the model times out on 20% of requests? How would you estimate the violation rate among auto-approved expenses? Record one improvement before repeating the mock.
+
+## Eight more independent ML Integration mocks
+
+Each folder is a standalone 60-minute interview with an offline Python client, starter tests, a change request and a grading rubric. Use Python 3.10+ from inside the chosen folder. The original exercise remains at the repository root. All policies and examples are fictional.
+
+| Mock | Focus |
+|---|---|
+| [01 · Card authorization](practice/01_card_risk/README.md) | Three-way expected cost |
+| [02 · Fraud review queue](practice/02_review_queue/README.md) | Batch triage under capacity |
+| [03 · Credit limit offers](practice/03_limit_offer/README.md) | Candidate-specific underwriting |
+| [04 · Credit renewal](practice/04_renewal/README.md) | Freshness and hysteresis |
+| [05 · Category autofill](practice/05_category/README.md) | Ranking with abstention |
+| [06 · Receipt autofill](practice/06_receipt/README.md) | Field-level confidence |
+| [07 · Duplicate invoices](practice/07_invoice/README.md) | Pairwise scoring |
+| [08 · Expense audit sampling](practice/08_audit/README.md) | Reproducible quality control |
