@@ -8,36 +8,36 @@ def decide(items: list[Transfer], k: int, client: ModelClient) -> tuple[str, ...
     if k == 0:
         return ()
 
-    scored = []
-    failed = []
+    candidates = []
+    failures = []
     for item in items:
         if item.recovered:
             continue
         try:
-            p = client.predict(item)
+            probability = client.predict(item)
         except (TimeoutError, ModelUnavailable):
-            failed.append(item)
+            failures.append(item)
             continue
-        if not isinstance(p, (int, float)) or isinstance(p, bool):
-            failed.append(item)
+        if not isinstance(probability, (int, float)) or isinstance(probability, bool):
+            failures.append(item)
             continue
-        if not math.isfinite(p) or p < 0 or p > 1:
-            failed.append(item)
+        if not math.isfinite(probability) or probability < 0 or probability > 1:
+            failures.append(item)
             continue
-        savings = Decimal("0.8") * Decimal(str(p)) * item.cents - 200
+        savings = Decimal("0.8") * Decimal(str(probability)) * item.cents - 200
         if savings > 0:
-            scored.append((savings, item.id))
+            candidates.append((savings, item.id))
 
-    scored.sort(key=lambda x: (-x[0], x[1]))
+    candidates.sort(key=lambda candidate: (-candidate[0], candidate[1]))
 
-    result = []
-    big = [f for f in failed if f.cents >= 50000]
-    if big:
-        big.sort(key=lambda f: (-f.cents, f.id))
-        result.append(big[0].id)
+    selected_ids = []
+    large_failures = [item for item in failures if item.cents >= 50000]
+    if large_failures:
+        large_failures.sort(key=lambda item: (-item.cents, item.id))
+        selected_ids.append(large_failures[0].id)
 
-    for _, tid in scored:
-        if len(result) >= k:
+    for savings, transfer_id in candidates:
+        if len(selected_ids) >= k:
             break
-        result.append(tid)
-    return tuple(result)
+        selected_ids.append(transfer_id)
+    return tuple(selected_ids)
