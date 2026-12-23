@@ -8,6 +8,10 @@ class Expense:
     expense_id: str
     amount_cents: int
 
+class Threshold:
+    CONSERVATIVE = 0.035
+    AGGRESSIVE = 0.03
+
 
 class Action(str, Enum):
     APPROVE = "approve"
