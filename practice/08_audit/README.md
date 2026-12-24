@@ -1,52 +1,81 @@
 # 08 · Expense audit sampling
 
-Sample low-risk expenses for audit while routing high-risk items for mandatory review.
+Finance wants to review every expense that looks risky and spot-check some that look safe. If a batch runs twice, the same expenses should come up for a spot check.
 
-**60 minutes · Python 3.10+ · standard library only.** Work inside this folder. Read client.py, implement policy.py and add cases in test_policy.py. Run `python3 -m unittest -v`. The two starter tests intentionally fail until you implement decide. No training, network access or real customer data.
+Write `decide` to return one decision per claim in the original order.
 
-## 0–8 min · Clarify
+## Before you code · 0–8 minutes
 
-Before opening the contract, explain what information you would ask the interviewer for. Identify the decision unit, the meaning of the model output and the cost of a bad decision.
+Who can skip review? Which claims always need review? How can we choose the same sample if the claims arrive in a different order? Try answering aloud before opening the rules.
+
+Read [client.py](client.py) and implement `decide` in [policy.py](policy.py). Keep the supplied data classes and leave the inputs unchanged. Everything runs offline with Python 3.10+ and the standard library.
 
 <details>
-<summary>8–35 min · Interviewer answers and exact contract</summary>
+<summary>What the interviewer tells you · 8–35 minutes</summary>
 
 `decide(items: list[Claim], audit_bps: int, client: ModelClient) -> list[Decision]`
 
-Initially IDs are unique nonempty strings. audit_bps is an integer in [0, 10000]. Return one Decision per claim in original order. Exempt claims bypass prediction and sampling with "approve", "exempt". For others predict violation probability. Service failures or invalid scores yield "review" with "offline" or "invalid" and processing continues. Probability >= .05 yields "review", "risk". For remaining claims compute a stable bucket using the first eight hexadecimal digits of the SHA-256 digest of the exact UTF-8 ID as a base-16 integer modulo 10000. A bucket strictly below audit_bps yields "review", "audit". Otherwise return "approve", "low".
+Each claim starts with a unique, nonempty ID. For each claim, return `Decision(claim.id, action, reason)`. Apply these rules in order.
 
-Use the supplied frozen data classes. Inputs satisfy the stated domain unless a rule explicitly says otherwise. All scores represent probabilities and must be finite and in [0, 1]. Score types follow the client annotations. Use decimal arithmetic from string representations when comparing fractional amounts or probabilities. Dollar examples use USD. Integer money fields are cents unless explicitly labeled otherwise.
+1. If `claim.exempt` is true, approve with `"exempt"`. Skip both the model and the spot check.
+2. Otherwise call `client.predict(claim)` once. It estimates the chance that the expense violates company policy. If the call fails, send the claim to review with `"offline"`. If the score is invalid, send it to review with `"invalid"`. Continue with the next claim.
+3. At **5% or higher**, return `Decision(claim.id, "review", "risk")`.
+4. For lower scores, use the spot check below. Return `Decision(claim.id, "review", "audit")` if selected or `Decision(claim.id, "approve", "low")` otherwise.
 
-Only call predict on eligible items, once each in input order, with no retries. Catch TimeoutError and ModelUnavailable only. Unexpected exceptions must propagate. ReplayClient records calls and raises KeyError for missing fixtures, so an empty mapping can verify a bypass. Use exact lowercase reason strings given here. Do not mutate inputs.
+**How the spot check works.** `audit_bps` is an integer from 0 to 10,000. A rate of 250 targets 250 out of every 10,000 low-risk claims, or 2.5%. Give each ID a repeatable number from 0 through 9,999 so changing the order won't change who gets checked.
+
+Encode the exact ID as UTF-8, compute its SHA-256 digest and take the first eight hexadecimal characters. Read those characters as a base-16 integer and take the remainder after division by 10,000. Select the claim only if this number is **strictly less** than `audit_bps`.
+
+### Walk through the example
+
+At a rate of 250, a number of 249 triggers a spot check and 250 does not. At 10,000, every low-risk claim gets checked. In the starter test, `"meal_claim"` scores 1% and `"exempt_claim"` is exempt. Return `[Decision("meal_claim", "review", "audit"), Decision("exempt_claim", "approve", "exempt")]`.
+
+### Working with the model
+
+Probabilities must be finite and between 0 and 1, inclusive. Treat `TimeoutError` and `ModelUnavailable` as failed calls. Never retry. Let other exceptions, including `KeyError`, reach the caller.
 
 </details>
 
-## 35–45 min · Tests
+## Test your decision · 35–45 minutes
 
-Keep both starter tests. Add at least four focused tests including a boundary and a failure. Assert exact outputs and model calls. Use ReplayClient or a fake. A passing starter suite alone is insufficient.
+Run `python3 -m unittest -v` from this folder. Both starter tests in [test_policy.py](test_policy.py) raise `NotImplementedError` until you implement `decide`.
+
+Keep those tests and add at least four more, including a boundary case and a failed call. Check both the result and the calls the model received, in order. You can use a fake or `ReplayClient`. For a case that should skip the model, use `ReplayClient({})` and check that `client.calls` stays empty. An unexpected call will raise `KeyError`.
 
 <details>
-<summary>45–55 min · Change request (required for full credit)</summary>
+<summary>Change request · 45–55 minutes</summary>
 
-For identical claims reuse the first decision and preserve output multiplicity. If any ID appears with conflicting exempt flags, raise ValueError before any model call. Reject rates outside [0, 10000] with ValueError before scoring.
+Batches may now contain repeated IDs. Check the whole batch before calling the model. Raise `ValueError` if the rate falls outside 0 through 10,000 or if the same ID has conflicting `exempt` values. For identical repeats, reuse the first decision even if the call timed out. Keep one result for every input position.
 
 </details>
 
-## 55–60 min · Debrief
+## Debrief · 55–60 minutes
 
-How would you estimate low-risk violation rates at different sampling rates? Include a short answer in NOTES.md or provide it verbally to the reviewer.
+If finance changes the sampling rate next month, how would you compare the violation rates among low-risk claims across the two months?
 
-## Independent grader · 100 points
+Answer aloud or in `NOTES.md`.
 
-Review only this folder. Read both disclosures. Run the tests here, then check the following independently with fresh fixtures. Do not edit the submission. Each numbered criterion is worth 15 points. Award 5 per correct example or behavior separated by a vertical bar. Apply the change request unless evaluating an explicitly marked baseline. For a baseline, omit criterion 5 and report out of 85. Do not assume undocumented production requirements.
+<details>
+<summary>Scoring guide for the reviewer · 100 points</summary>
 
-1. Exempt bypass | .05 risk before audit | .049 low at zero rate.
-2. Rate 10000 samples all eligible | bucket equality excluded | bucket plus one includes.
-3. Stable across reordered batches | UTF-8 IDs unchanged | preserve output order.
-4. Timeout continues | negative score invalid | NaN invalid even at full sampling.
-5. Identical duplicates reuse even after timeout | conflicts rejected before prediction | invalid rate rejected before prediction.
+Run the tests in this folder and try fresh inputs without editing the submission. Each of the first five rows has three checks worth 5 points each. For the original task alone, skip row 5 and score out of 85.
 
-6. Candidate tests (15) · 5 for boundary coverage, 5 for failure handling, 5 for call assertions on new cases.
-7. Debrief (10) · 5 for a concrete risk and 5 for a measurable check or mitigation. Mark unavailable discussion as unassessed and report the assessed denominator.
+| # | Check 1 | Check 2 | Check 3 |
+|---|---|---|---|
+| 1 | Exempt claims skip scoring | At 5% send to risk review before sampling | At 4.9% approve when the audit rate is zero |
+| 2 | A rate of 10,000 samples all eligible claims | A number equal to the rate stays out | Raising the rate by one includes it |
+| 3 | Reordering claims preserves each decision | Use the original UTF-8 ID | Return decisions in input order |
+| 4 | Continue after a timeout | Treat negative scores as invalid | Treat NaN as invalid even at a 100% audit rate |
+| 5 | Reuse the first decision even after a timeout | Reject conflicting exemptions before scoring | Reject an invalid rate before scoring |
 
-Report the score by criterion, smallest reproducible failing inputs, expected versus actual results and one prioritized improvement. Separate observed failures from untested concerns. Do not supply a full solution unless requested.
+**Tests (15 points)**
+
+Give 5 points each for testing a boundary, a failure and the model calls in new cases.
+
+**Debrief (10 points)**
+
+Give 5 points for identifying a concrete risk and 5 for a measurable check or mitigation. If no answer is available, remove these 10 points from the possible total.
+
+Report the score for each row and the maximum possible score. For every confirmed failure, give the smallest input that reproduces it, what you expected and what happened. List untested concerns separately. Recommend one fix without writing the solution.
+
+</details>

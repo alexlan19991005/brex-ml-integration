@@ -1,52 +1,78 @@
 # 02 · Fraud review queue
 
-Investigators can inspect only K transfers. Return an ordered tuple of selected transfer IDs.
+An investigator has time to check one more transfer. A \$10 transfer has a 50% chance of fraud. A \$50 transfer has a 20% chance. Which one should the investigator check first?
 
-**60 minutes · Python 3.10+ · standard library only.** Work inside this folder. Read client.py, implement policy.py and add cases in test_policy.py. Run `python3 -m unittest -v`. The two starter tests intentionally fail until you implement decide. No training, network access or real customer data.
+Write `decide` to return the IDs of the transfers worth investigating, in the order the team should review them.
 
-## 0–8 min · Clarify
+## Before you code · 0–8 minutes
 
-Before opening the contract, explain what information you would ask the interviewer for. Identify the decision unit, the meaning of the model output and the cost of a bad decision.
+How much money can an investigation recover? What does it cost? Must the team use every available slot? Try answering aloud before opening the rules.
+
+Read [client.py](client.py) and implement `decide` in [policy.py](policy.py). Keep the supplied data classes and leave the inputs unchanged. Everything runs offline with Python 3.10+ and the standard library.
 
 <details>
-<summary>8–35 min · Interviewer answers and exact contract</summary>
+<summary>What the interviewer tells you · 8–35 minutes</summary>
 
 `decide(items: list[Transfer], k: int, client: ModelClient) -> tuple[str, ...]`
 
-Unique IDs, positive amounts, k >= 0. Recovered transfers need no review. With zero capacity return () without scoring. For all other eligible transfers predict fraud probability p. Review prevents 80% of fraudulent dollars and costs 200 cents regardless of outcome. Select up to k strictly positive expected net savings in descending savings order. Break ties by ascending ID. Exclude a failed or invalid prediction and continue processing. Never pad the queue.
+The team can review at most `k` transfers. If `k` is zero, return `()` without calling the model. Each transfer has a unique ID and a positive amount in cents. Skip transfers marked `recovered=True` because the money is already back.
 
-Use the supplied frozen data classes. Inputs satisfy the stated domain unless a rule explicitly says otherwise. All scores represent probabilities and must be finite and in [0, 1]. Score types follow the client annotations. Use decimal arithmetic from string representations when comparing fractional amounts or probabilities. Dollar examples use USD. Integer money fields are cents unless explicitly labeled otherwise.
+For each remaining transfer, call `client.predict(transfer)` once in input order. The score is the probability of fraud. If the call fails or the score is invalid, skip that transfer and continue.
 
-Only call predict on eligible items, once each in input order, with no retries. Catch TimeoutError and ModelUnavailable only. Unexpected exceptions must propagate. ReplayClient records calls and raises KeyError for missing fixtures, so an empty mapping can verify a bypass. Use exact lowercase reason strings given here. Do not mutate inputs.
+An investigation costs **\$2** even when the transfer is legitimate. If the transfer is fraudulent, the team can prevent **80%** of the loss. Subtract the review fee from the amount you expect to save.
+
+Keep only transfers with savings above zero. Rank them by savings, highest first. When savings are equal, put the smaller ID first in alphabetical order. Return up to `k` IDs as a tuple. Leave unused slots empty.
+
+### Walk through the example
+
+Reviewing `"small_transfer"` saves 50% × \$10 × 80% − \$2 = **\$2** on average. Reviewing `"large_transfer"` saves 20% × \$50 × 80% − \$2 = **\$6**. With one slot, return `("large_transfer",)`.
+
+### Working with the model
+
+Probabilities must be finite and between 0 and 1, inclusive. Use `Decimal(str(score))` for decimal comparisons so rounding cannot change a decision. Treat `TimeoutError` and `ModelUnavailable` as failed calls. Never retry. Let other exceptions, including `KeyError`, reach the caller.
 
 </details>
 
-## 35–45 min · Tests
+## Test your decision · 35–45 minutes
 
-Keep both starter tests. Add at least four focused tests including a boundary and a failure. Assert exact outputs and model calls. Use ReplayClient or a fake. A passing starter suite alone is insufficient.
+Run `python3 -m unittest -v` from this folder. Both starter tests in [test_policy.py](test_policy.py) raise `NotImplementedError` until you implement `decide`.
+
+Keep those tests and add at least four more, including a boundary case and a failed call. Check both the result and the calls the model received, in order. You can use a fake or `ReplayClient`. For a case that should skip the model, use `ReplayClient({})` and check that `client.calls` stays empty. An unexpected call will raise `KeyError`.
 
 <details>
-<summary>45–55 min · Change request (required for full credit)</summary>
+<summary>Change request · 45–55 minutes</summary>
 
-Reserve one of the k slots for the largest unscored exposure among failed or invalid eligible predictions of at least 50000 cents. Tie by ascending ID. Put it first, then fill remaining slots as before. Other failures remain excluded.
+The team wants to check large transfers even when the model fails. If a slot is available, put the largest unrecovered transfer of **\$500 or more** with a failed call or invalid score first. Break ties by ascending ID. Reserve at most one slot this way. Fill the rest from the usual ranking. If no transfer qualifies for the reserved slot, use all slots as usual.
 
 </details>
 
-## 55–60 min · Debrief
+## Debrief · 55–60 minutes
 
-What review yield and unreviewed-loss metrics would you track as staffing changes? Include a short answer in NOTES.md or provide it verbally to the reviewer.
+If the team adds a reviewer, how would you measure the extra fraud dollars caught? How would you estimate losses on transfers nobody checked?
 
-## Independent grader · 100 points
+Answer aloud or in `NOTES.md`.
 
-Review only this folder. Read both disclosures. Run the tests here, then check the following independently with fresh fixtures. Do not edit the submission. Each numbered criterion is worth 15 points. Award 5 per correct example or behavior separated by a vertical bar. Apply the change request unless evaluating an explicitly marked baseline. For a baseline, omit criterion 5 and report out of 85. Do not assume undocumented production requirements.
+<details>
+<summary>Scoring guide for the reviewer · 100 points</summary>
 
-1. Empty input returns () | recovered bypasses | zero k bypasses.
-2. 1000 at .25 excluded | 1000 at .251 included | 5000 at .2 outranks 1000 at .5.
-3. Equal savings sort by ID | k caps length | excess capacity stays unused.
-4. Small timeout excluded | invalid score does not stop batch | only one call per eligible item.
-5. Failure at 50000 reserved | largest failure first even above higher scored savings | at most one reserved slot including ties.
+Run the tests in this folder and try fresh inputs without editing the submission. Each of the first five rows has three checks worth 5 points each. For the original task alone, skip row 5 and score out of 85.
 
-6. Candidate tests (15) · 5 for boundary coverage, 5 for failure handling, 5 for call assertions on new cases.
-7. Debrief (10) · 5 for a concrete risk and 5 for a measurable check or mitigation. Mark unavailable discussion as unassessed and report the assessed denominator.
+| # | Check 1 | Check 2 | Check 3 |
+|---|---|---|---|
+| 1 | An empty batch returns () | Recovered transfers skip scoring | Zero capacity skips all calls |
+| 2 | A \$10 transfer at 25% saves nothing and stays out | At 25.1% it qualifies | A \$50 transfer at 20% outranks a \$10 transfer at 50% |
+| 3 | Equal savings sort by ID | The list never exceeds k | Extra slots stay empty when no other transfer saves money |
+| 4 | A timeout on a small transfer excludes it | An invalid score doesn't stop the batch | Each eligible transfer gets one call |
+| 5 | A failed \$500 transfer qualifies for the reserved slot | The largest qualifying failure comes first | Even tied failures share only one reserved slot |
 
-Report the score by criterion, smallest reproducible failing inputs, expected versus actual results and one prioritized improvement. Separate observed failures from untested concerns. Do not supply a full solution unless requested.
+**Tests (15 points)**
+
+Give 5 points each for testing a boundary, a failure and the model calls in new cases.
+
+**Debrief (10 points)**
+
+Give 5 points for identifying a concrete risk and 5 for a measurable check or mitigation. If no answer is available, remove these 10 points from the possible total.
+
+Report the score for each row and the maximum possible score. For every confirmed failure, give the smallest input that reproduces it, what you expected and what happened. List untested concerns separately. Recommend one fix without writing the solution.
+
+</details>

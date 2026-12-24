@@ -6,16 +6,16 @@ from policy import decide
 
 class PolicyTests(unittest.TestCase):
     def test_duplicate(self):
-        x = Expense("a", ("Food", "Taxi"), None)
-        client = ReplayClient({x: (Candidate("Food", .8), Candidate("Food", .79), Candidate("Taxi", .7))})
-        actual = decide(x, client)
+        uncategorized_expense = Expense("uncategorized_expense", ("Food", "Taxi"), None)
+        client = ReplayClient({uncategorized_expense: (Candidate("Food", .8), Candidate("Food", .79), Candidate("Taxi", .7))})
+        actual = decide(uncategorized_expense, client)
         self.assertEqual(actual, Decision("Food", "suggest"))
-        self.assertEqual(client.calls, [x])
+        self.assertEqual(client.calls, [uncategorized_expense])
 
     def test_manual(self):
-        x = Expense("b", (), "Taxi")
+        manual_expense = Expense("manual_expense", (), "Taxi")
         client = ReplayClient({})
-        actual = decide(x, client)
+        actual = decide(manual_expense, client)
         self.assertEqual(actual, Decision("Taxi", "existing"))
         self.assertEqual(client.calls, [])
 

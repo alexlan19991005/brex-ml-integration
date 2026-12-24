@@ -1,52 +1,80 @@
 # 04 · Credit renewal
 
-Review a business account each morning. Use consecutive risk observations to avoid unnecessary credit limit changes.
+A business has a \$100 credit limit and already owes \$85. The lender wants to reduce the limit when default risk stays high, but a single bad reading could be temporary.
 
-**60 minutes · Python 3.10+ · standard library only.** Work inside this folder. Read client.py, implement policy.py and add cases in test_policy.py. Run `python3 -m unittest -v`. The two starter tests intentionally fail until you implement decide. No training, network access or real customer data.
+Write `decide` to return today's limit and explain why it changed or stayed the same.
 
-## 0–8 min · Clarify
+## Before you code · 0–8 minutes
 
-Before opening the contract, explain what information you would ask the interviewer for. Identify the decision unit, the meaning of the model output and the cost of a bad decision.
+How recent must the account data be? How many high readings justify a cut? What happens if the new limit would fall below the outstanding balance? Try answering aloud before opening the rules.
+
+Read [client.py](client.py) and implement `decide` in [policy.py](policy.py). Keep the supplied data classes and leave the inputs unchanged. Everything runs offline with Python 3.10+ and the standard library.
 
 <details>
-<summary>8–35 min · Interviewer answers and exact contract</summary>
+<summary>What the interviewer tells you · 8–35 minutes</summary>
 
 `decide(item: Account, client: ModelClient) -> Decision`
 
-All monetary fields are cents. Current limit is positive and divisible by 10, balance is nonnegative and <= limit. age_days measures input data age. If older than 7 days, keep limit with "stale" without scoring. Otherwise predict current 30-day default probability. On service failure keep with "offline", on invalid score keep with "invalid". If both current and prior probabilities are >= .08, cut the existing limit by 20%, never below balance. Use "cut" if the limit falls, "hold" otherwise. A missing or invalid prior cannot establish two consecutive observations. All other cases keep with "hold".
+**Check the data first.** `age_days` tells you how old the account data is. If it's more than seven days old, return `Decision(item.limit, "stale")` without calling the model. Exactly seven days is still usable.
 
-Use the supplied frozen data classes. Inputs satisfy the stated domain unless a rule explicitly says otherwise. All scores represent probabilities and must be finite and in [0, 1]. Score types follow the client annotations. Use decimal arithmetic from string representations when comparing fractional amounts or probabilities. Dollar examples use USD. Integer money fields are cents unless explicitly labeled otherwise.
+**Compare two readings.** Call `client.predict(item)` once to estimate the chance of default in the next 30 days. If the call fails, keep the current limit with reason `"offline"`. If today's score is invalid, keep it with `"invalid"`.
 
-Only call predict on eligible items, once each in input order, with no retries. Catch TimeoutError and ModelUnavailable only. Unexpected exceptions must propagate. ReplayClient records calls and raises KeyError for missing fixtures, so an empty mapping can verify a bypass. Use exact lowercase reason strings given here. Do not mutate inputs.
+`prior` is the previous estimate. Reduce the limit by **20%** only if both readings are valid and at least **8%**. If the previous reading is missing or invalid, keep the limit.
+
+**Respect the balance.** The customer already owes `balance`, so the new limit cannot go below it. Return `Decision(new_limit, "cut")` only if the limit actually decreases. Otherwise return `Decision(item.limit, "hold")`.
+
+Both amounts are in cents. The limit is positive and divisible by ten. The balance ranges from zero to the current limit.
+
+### Walk through the example
+
+Yesterday's estimate was 9% and today's is 8%. Both qualify. A 20% cut would bring the limit to \$80, but the business owes \$85. Return `Decision(8500, "cut")`. If it already owed \$100, return `Decision(10000, "hold")`.
+
+### Working with the model
+
+Probabilities must be finite and between 0 and 1, inclusive. Use `Decimal(str(score))` for decimal comparisons so rounding cannot change a decision. Treat `TimeoutError` and `ModelUnavailable` as failed calls. Never retry. Let other exceptions, including `KeyError`, reach the caller.
 
 </details>
 
-## 35–45 min · Tests
+## Test your decision · 35–45 minutes
 
-Keep both starter tests. Add at least four focused tests including a boundary and a failure. Assert exact outputs and model calls. Use ReplayClient or a fake. A passing starter suite alone is insufficient.
+Run `python3 -m unittest -v` from this folder. Both starter tests in [test_policy.py](test_policy.py) raise `NotImplementedError` until you implement `decide`.
+
+Keep those tests and add at least four more, including a boundary case and a failed call. Check both the result and the calls the model received, in order. You can use a fake or `ReplayClient`. For a case that should skip the model, use `ReplayClient({})` and check that `client.calls` stays empty. An unexpected call will raise `KeyError`.
 
 <details>
-<summary>45–55 min · Change request (required for full credit)</summary>
+<summary>Change request · 45–55 minutes</summary>
 
-A valid current probability >= .20 triggers an immediate 50% reduction regardless of prior, subject to the same balance floor. Use "urgent" if reduced, otherwise "hold". Keep freshness and failure precedence.
+If today's valid estimate reaches **20%**, halve the original limit immediately, even without a previous reading. Apply this cut only once and respect the balance. Use `"urgent"` if the limit falls and `"hold"` otherwise. Check data age and handle model failures as before.
 
 </details>
 
-## 55–60 min · Debrief
+## Debrief · 55–60 minutes
 
-How would you detect excessive limit changes and distinguish data outages from genuine risk changes? Include a short answer in NOTES.md or provide it verbally to the reviewer.
+How would you spot accounts whose limits change too often? What would tell you whether a sudden change came from the model service or the borrowers?
 
-## Independent grader · 100 points
+Answer aloud or in `NOTES.md`.
 
-Review only this folder. Read both disclosures. Run the tests here, then check the following independently with fresh fixtures. Do not edit the submission. Each numbered criterion is worth 15 points. Award 5 per correct example or behavior separated by a vertical bar. Apply the change request unless evaluating an explicitly marked baseline. For a baseline, omit criterion 5 and report out of 85. Do not assume undocumented production requirements.
+<details>
+<summary>Scoring guide for the reviewer · 100 points</summary>
 
-1. Age 7 scored | age 8 bypassed | stale beats urgent.
-2. Two .08 readings cut 20% | .079 prior holds at .08 current | missing prior holds at .08.
-3. Balance floor binds | fully drawn holds | invalid prior cannot trigger normal cut.
-4. Timeout keeps limit | NaN current invalid | unavailable gives offline.
-5. Exactly .20 halves without prior | urgent overrides normal cut | urgent respects balance floor.
+Run the tests in this folder and try fresh inputs without editing the submission. Each of the first five rows has three checks worth 5 points each. For the original task alone, skip row 5 and score out of 85.
 
-6. Candidate tests (15) · 5 for boundary coverage, 5 for failure handling, 5 for call assertions on new cases.
-7. Debrief (10) · 5 for a concrete risk and 5 for a measurable check or mitigation. Mark unavailable discussion as unassessed and report the assessed denominator.
+| # | Check 1 | Check 2 | Check 3 |
+|---|---|---|---|
+| 1 | Score seven-day-old data | Skip eight-day-old data | Stale data prevents even an urgent cut |
+| 2 | Two readings of 8% trigger a 20% cut | A previous 7.9% and current 8% keep the limit | A missing previous reading and current 8% keep it too |
+| 3 | The limit never falls below the balance | A fully drawn account stays unchanged | An invalid prior reading cannot trigger the ordinary cut |
+| 4 | A timeout preserves the limit | A current NaN gives "invalid" | An unavailable service gives "offline" |
+| 5 | Exactly 20% halves the limit without a prior reading if the balance permits | The urgent cut replaces the ordinary cut | The urgent cut respects the balance |
 
-Report the score by criterion, smallest reproducible failing inputs, expected versus actual results and one prioritized improvement. Separate observed failures from untested concerns. Do not supply a full solution unless requested.
+**Tests (15 points)**
+
+Give 5 points each for testing a boundary, a failure and the model calls in new cases.
+
+**Debrief (10 points)**
+
+Give 5 points for identifying a concrete risk and 5 for a measurable check or mitigation. If no answer is available, remove these 10 points from the possible total.
+
+Report the score for each row and the maximum possible score. For every confirmed failure, give the smallest input that reproduces it, what you expected and what happened. List untested concerns separately. Recommend one fix without writing the solution.
+
+</details>

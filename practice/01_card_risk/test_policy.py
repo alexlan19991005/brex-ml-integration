@@ -6,16 +6,16 @@ from policy import decide
 
 class PolicyTests(unittest.TestCase):
     def test_small(self):
-        x = Purchase("a", 1000, False)
-        client = ReplayClient({x: 0.01})
-        actual = decide(x, client)
+        lunch = Purchase("lunch", 1000, False)
+        client = ReplayClient({lunch: 0.01})
+        actual = decide(lunch, client)
         self.assertEqual(actual, Decision("approve", "cost"))
-        self.assertEqual(client.calls, [x])
+        self.assertEqual(client.calls, [lunch])
 
     def test_frozen(self):
-        x = Purchase("b", 500, True)
+        frozen_purchase = Purchase("frozen_purchase", 500, True)
         client = ReplayClient({})
-        actual = decide(x, client)
+        actual = decide(frozen_purchase, client)
         self.assertEqual(actual, Decision("decline", "frozen"))
         self.assertEqual(client.calls, [])
 

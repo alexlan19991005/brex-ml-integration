@@ -6,17 +6,17 @@ from policy import decide
 
 class PolicyTests(unittest.TestCase):
     def test_pair(self):
-        x = Invoice("n", 10000, ("n", "b", "b", "a"))
-        a, b = Pair("n", "a"), Pair("n", "b")
-        client = ReplayClient({a: .03, b: .03})
-        actual = decide(x, client)
-        self.assertEqual(actual, Decision("review", "a", "risk"))
-        self.assertEqual(client.calls, [b, a])
+        invoice = Invoice("invoice_new", 10000, ("invoice_new", "payment_02", "payment_02", "payment_01"))
+        payment_01, payment_02 = Pair("invoice_new", "payment_01"), Pair("invoice_new", "payment_02")
+        client = ReplayClient({payment_01: .03, payment_02: .03})
+        actual = decide(invoice, client)
+        self.assertEqual(actual, Decision("review", "payment_01", "risk"))
+        self.assertEqual(client.calls, [payment_02, payment_01])
 
     def test_empty(self):
-        x = Invoice("n", 100, ("n",))
+        self_only_invoice = Invoice("invoice_new", 100, ("invoice_new",))
         client = ReplayClient({})
-        actual = decide(x, client)
+        actual = decide(self_only_invoice, client)
         self.assertEqual(actual, Decision("pay", None, "clear"))
         self.assertEqual(client.calls, [])
 

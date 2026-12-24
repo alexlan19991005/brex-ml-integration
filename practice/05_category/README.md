@@ -1,52 +1,79 @@
 # 05 · Category autofill
 
-Suggest an accounting category from a noisy candidate list.
+An employee submits an expense. The app can suggest a category such as Food or Taxi, but a wrong suggestion means extra work for the employee.
 
-**60 minutes · Python 3.10+ · standard library only.** Work inside this folder. Read client.py, implement policy.py and add cases in test_policy.py. Run `python3 -m unittest -v`. The two starter tests intentionally fail until you implement decide. No training, network access or real customer data.
+Write `decide` to keep an existing choice, suggest one category, or leave the field blank.
 
-## 0–8 min · Clarify
+## Before you code · 0–8 minutes
 
-Before opening the contract, explain what information you would ask the interviewer for. Identify the decision unit, the meaning of the model output and the cost of a bad decision.
+Which categories does this company allow? How confident must the model be? What if the two best guesses are almost tied? Try answering aloud before opening the rules.
+
+Read [client.py](client.py) and implement `decide` in [policy.py](policy.py). Keep the supplied data classes and leave the inputs unchanged. Everything runs offline with Python 3.10+ and the standard library.
 
 <details>
-<summary>8–35 min · Interviewer answers and exact contract</summary>
+<summary>What the interviewer tells you · 8–35 minutes</summary>
 
 `decide(item: Expense, client: ModelClient) -> Decision`
 
-Preserve non-None existing with "existing" without scoring, even outside allowed. Empty allowed returns None with "empty" without scoring. Otherwise predict independent confidence scores. Keep allowed labels by exact match and valid scores only. Merge duplicate labels by maximum. If none survive return None with "empty". Suggest the top label with "suggest" only when its score is >= .80 and exceeds the second label by at least .10 (use zero when absent). Otherwise return None with "uncertain". Service failure returns None with "offline".
+If `item.existing` is anything other than `None`, return `Decision(item.existing, "existing")` without calling the model. Keep the employee's choice even if the company no longer lists it. If the field is blank and `item.allowed` is empty, return `Decision(None, "empty")` without a call.
 
-Use the supplied frozen data classes. Inputs satisfy the stated domain unless a rule explicitly says otherwise. All scores represent probabilities and must be finite and in [0, 1]. Score types follow the client annotations. Use decimal arithmetic from string representations when comparing fractional amounts or probabilities. Dollar examples use USD. Integer money fields are cents unless explicitly labeled otherwise.
+Otherwise call `client.predict(item)` once. Each candidate has a category name and an independent confidence score. The scores need not add up to one. If the call fails, return `Decision(None, "offline")`.
 
-Only call predict on eligible items, once each in input order, with no retries. Catch TimeoutError and ModelUnavailable only. Unexpected exceptions must propagate. ReplayClient records calls and raises KeyError for missing fixtures, so an empty mapping can verify a bypass. Use exact lowercase reason strings given here. Do not mutate inputs.
+1. Keep only valid scores whose labels exactly match an allowed category. If a label appears more than once, keep its highest valid score.
+2. If nothing remains, return `Decision(None, "empty")`.
+3. Compare the two best **distinct** categories. If only one remains, use zero as the second score.
+4. Suggest the leader only if its score is at least `0.80` and its lead is at least `0.10`. Return `Decision(best_label, "suggest")` if both conditions hold. Otherwise return `Decision(None, "uncertain")`.
+
+### Walk through the example
+
+The model gives Food 0.80, Food 0.79 and Taxi 0.70. The two Food guesses describe the same choice. Compare 0.80 with 0.70. The lead is exactly 0.10, so return `Decision("Food", "suggest")`. If Taxi scored 0.71, the lead would be too small.
+
+### Working with the model
+
+Category scores must be finite and between 0 and 1, inclusive. Use `Decimal(str(score))` for decimal comparisons so rounding cannot change a decision. Treat `TimeoutError` and `ModelUnavailable` as failed calls. Never retry. Let other exceptions, including `KeyError`, reach the caller.
 
 </details>
 
-## 35–45 min · Tests
+## Test your decision · 35–45 minutes
 
-Keep both starter tests. Add at least four focused tests including a boundary and a failure. Assert exact outputs and model calls. Use ReplayClient or a fake. A passing starter suite alone is insufficient.
+Run `python3 -m unittest -v` from this folder. Both starter tests in [test_policy.py](test_policy.py) raise `NotImplementedError` until you implement `decide`.
+
+Keep those tests and add at least four more, including a boundary case and a failed call. Check both the result and the calls the model received, in order. You can use a fake or `ReplayClient`. For a case that should skip the model, use `ReplayClient({})` and check that `client.calls` stays empty. An unexpected call will raise `KeyError`.
 
 <details>
-<summary>45–55 min · Change request (required for full credit)</summary>
+<summary>Change request · 45–55 minutes</summary>
 
-Exclude "Other" before eligibility and ranking. If it is the only allowed label bypass prediction. Preserve existing values.
+Employees can still choose `"Other"` themselves, but the app should never suggest it. Preserve existing choices first. Then remove `"Other"` from the allowed categories. If none remain, skip the model and return `Decision(None, "empty")`.
 
 </details>
 
-## 55–60 min · Debrief
+## Debrief · 55–60 minutes
 
-How would you distinguish useful suggestions from user inertia? Include a short answer in NOTES.md or provide it verbally to the reviewer.
+Some employees may accept a suggestion just to finish the form. How would you check whether the suggestion was actually correct?
 
-## Independent grader · 100 points
+Answer aloud or in `NOTES.md`.
 
-Review only this folder. Read both disclosures. Run the tests here, then check the following independently with fresh fixtures. Do not edit the submission. Each numbered criterion is worth 15 points. Award 5 per correct example or behavior separated by a vertical bar. Apply the change request unless evaluating an explicitly marked baseline. For a baseline, omit criterion 5 and report out of 85. Do not assume undocumented production requirements.
+<details>
+<summary>Scoring guide for the reviewer · 100 points</summary>
 
-1. Preserve existing | empty allowed bypasses | disallowed top label ignored.
-2. Maximum per duplicate | unsorted candidates ranked | tied leaders abstain.
-3. Single .80 suggests | .80 vs .70 suggests | .85 vs .76 abstains.
-4. NaN ignored | all invalid gives empty | timeout gives offline.
-5. Other alone bypasses | Other cannot suppress a valid runner-up | existing Other survives.
+Run the tests in this folder and try fresh inputs without editing the submission. Each of the first five rows has three checks worth 5 points each. For the original task alone, skip row 5 and score out of 85.
 
-6. Candidate tests (15) · 5 for boundary coverage, 5 for failure handling, 5 for call assertions on new cases.
-7. Debrief (10) · 5 for a concrete risk and 5 for a measurable check or mitigation. Mark unavailable discussion as unassessed and report the assessed denominator.
+| # | Check 1 | Check 2 | Check 3 |
+|---|---|---|---|
+| 1 | Keep the existing choice | Skip the model if no categories are allowed | Ignore a disallowed category even if it scores highest |
+| 2 | Keep each label's highest score | Handle unsorted candidates | Leave the field blank when leaders tie |
+| 3 | Suggest a single label at 0.80 | Suggest the leader at 0.80 versus 0.70 | Leave the field blank at 0.85 versus 0.76 |
+| 4 | Ignore NaN | Return "empty" if every score is invalid | Return "offline" on timeout |
+| 5 | Skip the model if only Other is allowed | Removing Other lets an eligible runner-up win | Preserve an existing choice of Other |
 
-Report the score by criterion, smallest reproducible failing inputs, expected versus actual results and one prioritized improvement. Separate observed failures from untested concerns. Do not supply a full solution unless requested.
+**Tests (15 points)**
+
+Give 5 points each for testing a boundary, a failure and the model calls in new cases.
+
+**Debrief (10 points)**
+
+Give 5 points for identifying a concrete risk and 5 for a measurable check or mitigation. If no answer is available, remove these 10 points from the possible total.
+
+Report the score for each row and the maximum possible score. For every confirmed failure, give the smallest input that reproduces it, what you expected and what happened. List untested concerns separately. Recommend one fix without writing the solution.
+
+</details>

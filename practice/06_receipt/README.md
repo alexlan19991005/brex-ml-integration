@@ -1,52 +1,84 @@
 # 06 · Receipt autofill
 
-Use OCR predictions to fill missing receipt fields without overwriting edits.
+An employee uploads a photo of a café receipt and has already confirmed the currency. The receipt reader thinks it found the merchant and total. Which fields can the app safely fill in?
 
-**60 minutes · Python 3.10+ · standard library only.** Work inside this folder. Read client.py, implement policy.py and add cases in test_policy.py. Run `python3 -m unittest -v`. The two starter tests intentionally fail until you implement decide. No training, network access or real customer data.
+Write `decide` to return a dictionary containing only the changes the app should make.
 
-## 0–8 min · Clarify
+## Before you code · 0–8 minutes
 
-Before opening the contract, explain what information you would ask the interviewer for. Identify the decision unit, the meaning of the model output and the cost of a bad decision.
+Which fields has the employee already confirmed? What makes a total valid? Can a good merchant suggestion survive a bad total? Try answering aloud before opening the rules.
+
+Read [client.py](client.py) and implement `decide` in [policy.py](policy.py). Keep the supplied data classes and leave the inputs unchanged. Everything runs offline with Python 3.10+ and the standard library.
 
 <details>
-<summary>8–35 min · Interviewer answers and exact contract</summary>
+<summary>What the interviewer tells you · 8–35 minutes</summary>
 
 `decide(item: Receipt, client: ModelClient) -> dict[str, str]`
 
-Return only proposed changes. Recognized names are merchant, currency, total. Bypass prediction if all three are locked. Service failure returns {}. Ignore locked or unknown fields, invalid scores and invalid values. Strip surrounding whitespace. Merchant must be nonempty with confidence >= .80. Currency must be exactly USD or CAD with confidence >= .95. Total must be a positive ASCII decimal string with exactly two fractional digits, at least one integer digit, no sign or separators, confidence >= .98. Preserve stripped values. For each name choose the highest confidence valid candidate, first in input on ties.
+`item.locked` lists the fields the employee has confirmed. Never include those fields in the result. If all three fields below are locked, return `{}` without calling the model.
 
-Use the supplied frozen data classes. Inputs satisfy the stated domain unless a rule explicitly says otherwise. All scores represent probabilities and must be finite and in [0, 1]. Score types follow the client annotations. Use decimal arithmetic from string representations when comparing fractional amounts or probabilities. Dollar examples use USD. Integer money fields are cents unless explicitly labeled otherwise.
+Otherwise call `client.predict(item)` once. Each `Field` contains a name, a text value and the model's confidence in that reading. Return `{}` if the call fails. Ignore unknown names, locked fields and invalid confidence scores.
 
-Only call predict on eligible items, once each in input order, with no retries. Catch TimeoutError and ModelUnavailable only. Unexpected exceptions must propagate. ReplayClient records calls and raises KeyError for missing fixtures, so an empty mapping can verify a bypass. Use exact lowercase reason strings given here. Do not mutate inputs.
+Remove spaces and other whitespace from both ends of each value before checking it.
+
+| Field | Minimum confidence | What the app accepts |
+|---|---|---|
+| `merchant` | 0.80 | Any nonempty text. |
+| `currency` | 0.95 | Exactly `USD` or `CAD`. |
+| `total` | 0.98 | A positive amount like `7.50`. Use ASCII digits only, with at least one digit before the decimal point and exactly two after it. No signs or thousands separators. |
+
+For each field, pick the valid reading with the highest confidence. If two valid readings tie, keep the first. Return the trimmed strings without reformatting them. Omit fields with no valid reading.
+
+### Walk through the example
+
+The employee locked `currency`. The reader returns `" Cafe "` at 0.80 and `"7.50"` at 0.98. Return `{"merchant": "Cafe", "total": "7.50"}`. If the reader had returned `"7.5"`, keep just the merchant.
+
+### Working with the model
+
+Confidence scores must be finite and between 0 and 1, inclusive. Use `Decimal(str(score))` for decimal comparisons so rounding cannot change a decision. Treat `TimeoutError` and `ModelUnavailable` as failed calls. Never retry. Let other exceptions, including `KeyError`, reach the caller.
 
 </details>
 
-## 35–45 min · Tests
+## Test your decision · 35–45 minutes
 
-Keep both starter tests. Add at least four focused tests including a boundary and a failure. Assert exact outputs and model calls. Use ReplayClient or a fake. A passing starter suite alone is insufficient.
+Run `python3 -m unittest -v` from this folder. Both starter tests in [test_policy.py](test_policy.py) raise `NotImplementedError` until you implement `decide`.
+
+Keep those tests and add at least four more, including a boundary case and a failed call. Check both the result and the calls the model received, in order. You can use a fake or `ReplayClient`. For a case that should skip the model, use `ReplayClient({})` and check that `client.calls` stays empty. An unexpected call will raise `KeyError`.
 
 <details>
-<summary>45–55 min · Change request (required for full credit)</summary>
+<summary>Change request · 45–55 minutes</summary>
 
-A proposed total requires a proposed currency in the same result or a locked currency (assumed valid). Keep unrelated suggestions.
+A total is useful only if the app knows the currency. Include the total only when the employee locked the currency or your result includes a valid currency. Check all readings first, since the reader might return the currency after the total. Keep the merchant either way.
 
 </details>
 
-## 55–60 min · Debrief
+## Debrief · 55–60 minutes
 
-Which field errors would you prioritize and how would you measure corrections? Include a short answer in NOTES.md or provide it verbally to the reviewer.
+Which mistakes would cost the company the most? How would you measure how often employees correct each field?
 
-## Independent grader · 100 points
+Answer aloud or in `NOTES.md`.
 
-Review only this folder. Read both disclosures. Run the tests here, then check the following independently with fresh fixtures. Do not edit the submission. Each numbered criterion is worth 15 points. Award 5 per correct example or behavior separated by a vertical bar. Apply the change request unless evaluating an explicitly marked baseline. For a baseline, omit criterion 5 and report out of 85. Do not assume undocumented production requirements.
+<details>
+<summary>Scoring guide for the reviewer · 100 points</summary>
 
-1. All locked bypass | partial lock preserved | unknown field ignored.
-2. Strip merchant | currency .949 omitted | total .98 passes with currency.
-3. Reject 0.00 | reject 1e2 | reject 7.5.
-4. First valid tie wins | invalid high score cannot hide valid lower value | timeout returns {}.
-5. Unpaired total removed | locked currency permits total | proposed currency after total permits total.
+Run the tests in this folder and try fresh inputs without editing the submission. Each of the first five rows has three checks worth 5 points each. For the original task alone, skip row 5 and score out of 85.
 
-6. Candidate tests (15) · 5 for boundary coverage, 5 for failure handling, 5 for call assertions on new cases.
-7. Debrief (10) · 5 for a concrete risk and 5 for a measurable check or mitigation. Mark unavailable discussion as unassessed and report the assessed denominator.
+| # | Check 1 | Check 2 | Check 3 |
+|---|---|---|---|
+| 1 | Skip the model when all fields are locked | Preserve individual locked fields | Ignore unrecognized fields |
+| 2 | Trim the merchant name | Omit currency at 0.949 | Accept a valid total at 0.98 when currency is known |
+| 3 | Reject "0.00" | Reject "1e2" | Reject "7.5" |
+| 4 | Keep the first valid value on ties | Ignore invalid values even when they score highest | Return an empty dictionary on timeout |
+| 5 | Omit a total without currency | Allow a total with locked currency | Allow a total when a valid currency appears later |
 
-Report the score by criterion, smallest reproducible failing inputs, expected versus actual results and one prioritized improvement. Separate observed failures from untested concerns. Do not supply a full solution unless requested.
+**Tests (15 points)**
+
+Give 5 points each for testing a boundary, a failure and the model calls in new cases.
+
+**Debrief (10 points)**
+
+Give 5 points for identifying a concrete risk and 5 for a measurable check or mitigation. If no answer is available, remove these 10 points from the possible total.
+
+Report the score for each row and the maximum possible score. For every confirmed failure, give the smallest input that reproduces it, what you expected and what happened. List untested concerns separately. Recommend one fix without writing the solution.
+
+</details>

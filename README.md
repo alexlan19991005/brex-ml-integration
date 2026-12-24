@@ -1,6 +1,8 @@
 # Brex ML Integration Practice
 
-Nine independent 60-minute Python interviews. Each starts with a working model client. Your job is to decide what the product should do with its predictions, test the behavior and adapt to a new requirement.
+An employee submits a \$10 lunch and a \$200 hotel bill. The model says each has a 3% chance of breaking company policy. Should finance review both, just one, or neither?
+
+That's the first of nine independent, 60-minute Python exercises. Each gives you a working model. You write the function that decides what happens next.
 
 **Python 3.10+ · Standard library only · Synthetic data**  
 These are original practice exercises. The scenarios and policies are fictional.
@@ -45,7 +47,8 @@ For **01–08**, the starter tests initially raise `NotImplementedError`. For **
 | 45–55 | Open the change request. Update the policy and rerun the tests. |
 | 55–60 | Answer the debrief aloud or in `NOTES.md`. Name one production risk and how you would detect it. |
 
-## Get an independent review
+<details>
+<summary>How to request an independent review</summary>
 
 Give the reviewer repository access or a copy of the exercise, then paste this prompt with the folder and commit filled in. Use `baseline` if you stopped before the change request.
 
@@ -61,18 +64,29 @@ Separate confirmed defects from open questions. End with one priority fix.
 Do not write a replacement solution.
 ```
 
+</details>
+
 ## 00 Expense routing
 
 **Files** · [Client](client.py) · [Policy](policy.py) · [Tests](test_policy.py) · [Demo](demo.py)
 
-A finance team manually reviews employee expenses. A model already scores each expense. Implement `decide` in `policy.py` to automatically approve low-risk expenses and route the rest to a reviewer. Explain your reasoning as you work.
+Finance currently checks every expense by hand. A review costs the same whether the employee bought lunch or paid for a hotel. If finance approves an expense that breaks company policy, it loses the entire amount.
+
+Implement `decide` in `policy.py`. For each expense, choose whether to approve it automatically or send it to a reviewer. Before opening the rules, ask what each option costs and what happens when the model is unavailable.
 
 <details>
 <summary>Interviewer disclosure · open after clarification</summary>
 
-The score is a calibrated probability of a policy violation. A reviewer catches all violations for a flat 400 cents per expense. Auto-approval costs 50 cents plus the full expense amount if a violation occurs. Minimize expected cost per expense. Send ties to review. Amounts are positive USD cents. Compare costs before rounding. Decimal(str(score)) is acceptable for decimal arithmetic.
+Call `client.predict(expense)` once. A score of 0.03 means that about three out of every hundred similar expenses violate policy. The amount is always greater than zero. For example, `Expense("lunch", 1000)` represents a \$10 lunch because the app stores amounts in cents.
 
-A timeout, unavailable client or score outside the finite interval [0, 1] must result in review. Do not retry. Distinguish model failure, invalid score and cost-based routing in the reason string. Let unexpected programming errors surface. Call the client at most once per expense.
+A human review costs \$4 and catches every violation. Automatic approval costs \$0.50 plus the full amount if the expense violates policy. Choose the lower expected cost. Review ties. Compare before rounding, using `Decimal(str(score))` for precision.
+
+| Expense | Expected cost of automatic approval | Human review | Return action |
+|---|---|---|---|
+| Lunch | \$0.50 + 3% × \$10 = \$0.80 | \$4 | `Action.APPROVE` |
+| Hotel | \$0.50 + 3% × \$200 = \$6.50 | \$4 | `Action.REVIEW` |
+
+Return a `Decision` with the action and a stable, nonempty reason. Use distinct reasons for a cost comparison, a failed call and an invalid score. Send the expense to review if the call raises `TimeoutError` or `ModelUnavailable`, or if the score is nonfinite or outside 0 through 1. Never retry. Let other exceptions reach the caller.
 
 </details>
 
@@ -87,7 +101,8 @@ Effective immediately, expenses of $500 or more require review without a model c
 
 Can a reviewer reproduce a decision from your logs without seeing sensitive expense details? What if the model times out on 20% of requests? How would you estimate the violation rate among auto-approved expenses? Record one improvement before repeating the mock.
 
-### Independent grader · 100 points
+<details>
+<summary>Scoring guide for the reviewer · 100 points</summary>
 
 Award 5 points per check separated by a vertical bar. Amounts in this table are dollars. The client receives integer cents. For a baseline submission omit criterion 5 and score out of 85. If the debrief is unavailable, mark it unassessed and subtract 10 from the denominator.
 
@@ -100,3 +115,5 @@ Award 5 points per check separated by a vertical bar. Amounts in this table are 
 | 5. Change request | 15 | $499.99 at 0% approves after one call \| $500 bypasses scoring and goes to review \| above $500 bypasses scoring with a dedicated review reason |
 | 6. Candidate tests | 15 | Boundary coverage \| failure coverage \| call counts including no retries |
 | 7. Debrief | 10 | Concrete production risk \| measurable check or mitigation |
+
+</details>

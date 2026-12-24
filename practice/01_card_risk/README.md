@@ -1,52 +1,90 @@
 # 01 · Card authorization
 
-A corporate card purchase is waiting for authorization. Choose approve, challenge or decline.
+An employee taps their company card to pay for a \$10 lunch. The card issuer has three choices. It can let the payment go through, ask the employee to verify the purchase, or turn it down.
 
-**60 minutes · Python 3.10+ · standard library only.** Work inside this folder. Read client.py, implement policy.py and add cases in test_policy.py. Run `python3 -m unittest -v`. The two starter tests intentionally fail until you implement decide. No training, network access or real customer data.
+Write `decide` to choose the action that costs the issuer the least on average.
 
-## 0–8 min · Clarify
+## Before you code · 0–8 minutes
 
-Before opening the contract, explain what information you would ask the interviewer for. Identify the decision unit, the meaning of the model output and the cost of a bad decision.
+What does verification cost? Does it catch every fraudulent payment? What happens if we turn down a real customer? Try answering aloud before opening the rules.
+
+Read [client.py](client.py) and implement `decide` in [policy.py](policy.py). Keep the supplied data classes and leave the inputs unchanged. Everything runs offline with Python 3.10+ and the standard library.
 
 <details>
-<summary>8–35 min · Interviewer answers and exact contract</summary>
+<summary>What the interviewer tells you · 8–35 minutes</summary>
 
 `decide(item: Purchase, client: ModelClient) -> Decision`
 
-Positive purchase amount. A frozen card bypasses scoring and returns Decision("decline", "frozen"). Otherwise predict returns fraud probability p. Minimize expected cost in cents. Approval loses the full purchase amount on fraud only. Decline costs 800 only on legitimate purchases. A challenge costs 100 on every attempt and stops 80% of fraud, with the remaining fraud losing the full amount. No other costs. Prefer decline, then challenge, then approve on equal cost. Return the chosen action with "cost". A service failure or invalid score yields "challenge" with "offline" or "invalid" respectively.
+**Start with the card.** In `Purchase("lunch", 1000, False)`, `"lunch"` identifies the purchase, `1000` means \$10 in cents, and `False` means the card is active. Purchases always cost more than zero. If `frozen` is true, return `Decision("decline", "frozen")` without calling the model.
 
-Use the supplied frozen data classes. Inputs satisfy the stated domain unless a rule explicitly says otherwise. All scores represent probabilities and must be finite and in [0, 1]. Score types follow the client annotations. Use decimal arithmetic from string representations when comparing fractional amounts or probabilities. Dollar examples use USD. Integer money fields are cents unless explicitly labeled otherwise.
+**For an active card**, call `client.predict(item)` once. A score of `0.01` means the model estimates a 1% chance that this purchase is fraudulent.
 
-Only call predict on eligible items, once each in input order, with no retries. Catch TimeoutError and ModelUnavailable only. Unexpected exceptions must propagate. ReplayClient records calls and raises KeyError for missing fixtures, so an empty mapping can verify a bypass. Use exact lowercase reason strings given here. Do not mutate inputs.
+| Action | If the purchase is legitimate | If the purchase is fraudulent |
+|---|---|---|
+| `approve` | The payment goes through at no cost to the issuer. | The issuer loses the full purchase amount. |
+| `challenge` | Verification costs \$1. | Verification costs \$1 and stops 80% of fraud. The issuer loses the full amount on the other 20%. |
+| `decline` | Turning away a legitimate customer costs \$8. | The issuer loses nothing. |
+
+Compare the expected costs before rounding. If two actions cost the same, prefer `decline`, then `challenge`, then `approve`. Return the winning action with reason `"cost"`.
+
+**What if the model can't give you a usable score?** Ask the employee to verify the purchase. Return `Decision("challenge", "offline")` if the call fails or `Decision("challenge", "invalid")` if the score is invalid.
+
+### Walk through the example
+
+For the \$10 lunch at 1% fraud risk, imagine 100 similar purchases. On average, one is fraudulent and 99 are legitimate.
+
+- Approving all 100 loses \$10 in total, or **\$0.10 per purchase**.
+- Verifying all 100 costs \$100 in fees plus \$2 in expected fraud losses, or **\$1.02 per purchase**.
+- Declining all 100 costs 99 × \$8, or **\$7.92 per purchase**.
+
+Approving costs the least, so return `Decision("approve", "cost")`.
+
+### Working with the model
+
+Probabilities must be finite and between 0 and 1, inclusive. Use `Decimal(str(score))` for decimal comparisons so rounding cannot change a decision. Treat `TimeoutError` and `ModelUnavailable` as failed calls. Never retry. Let other exceptions, including `KeyError`, reach the caller.
 
 </details>
 
-## 35–45 min · Tests
+## Test your decision · 35–45 minutes
 
-Keep both starter tests. Add at least four focused tests including a boundary and a failure. Assert exact outputs and model calls. Use ReplayClient or a fake. A passing starter suite alone is insufficient.
+Run `python3 -m unittest -v` from this folder. Both starter tests in [test_policy.py](test_policy.py) raise `NotImplementedError` until you implement `decide`.
+
+Keep those tests and add at least four more, including a boundary case and a failed call. Check both the result and the calls the model received, in order. You can use a fake or `ReplayClient`. For a case that should skip the model, use `ReplayClient({})` and check that `client.calls` stays empty. An unexpected call will raise `KeyError`.
 
 <details>
-<summary>45–55 min · Change request (required for full credit)</summary>
+<summary>Change request · 45–55 minutes</summary>
 
-For purchases at or above 100000 cents, exclude approve from the allowed actions and use reason "restricted" for valid scored decisions. Frozen cards and failure handling keep priority.
+The issuer now requires extra care for purchases of **\$1,000 or more** (`100000` cents). For an active card with a valid score, compare only verification and decline. Return the cheaper action with reason `"restricted"`. Decline still wins a tie. Keep the original rules for frozen cards, failed calls and invalid scores.
 
 </details>
 
-## 55–60 min · Debrief
+## Debrief · 55–60 minutes
 
-How would you measure customer friction and estimate fraud missed by approval? Include a short answer in NOTES.md or provide it verbally to the reviewer.
+How would you tell whether verification drives legitimate customers away? How would you find out how much fraud got through on approved purchases?
 
-## Independent grader · 100 points
+Answer aloud or in `NOTES.md`.
 
-Review only this folder. Read both disclosures. Run the tests here, then check the following independently with fresh fixtures. Do not edit the submission. Each numbered criterion is worth 15 points. Award 5 per correct example or behavior separated by a vertical bar. Apply the change request unless evaluating an explicitly marked baseline. For a baseline, omit criterion 5 and report out of 85. Do not assume undocumented production requirements.
+<details>
+<summary>Scoring guide for the reviewer · 100 points</summary>
 
-1. 10000 cents at p=.001 approves | p=.1 challenges | p=.9 declines.
-2. 1000 cents at p=.125 challenges on tie | frozen bypasses | p=1 declines.
-3. NaN gives invalid | timeout gives offline | unavailable gives offline.
-4. One prediction on success | no retry on failure | KeyError propagates.
-5. 99999 at p=0 approves | 100000 at p=0 challenges | frozen overrides restriction.
+Run the tests in this folder and try fresh inputs without editing the submission. Each of the first five rows has three checks worth 5 points each. For the original task alone, skip row 5 and score out of 85.
 
-6. Candidate tests (15) · 5 for boundary coverage, 5 for failure handling, 5 for call assertions on new cases.
-7. Debrief (10) · 5 for a concrete risk and 5 for a measurable check or mitigation. Mark unavailable discussion as unassessed and report the assessed denominator.
+| # | Check 1 | Check 2 | Check 3 |
+|---|---|---|---|
+| 1 | A \$100 purchase at 0.1% risk is approved | at 10% it requires verification | at 90% it is declined. |
+| 2 | A \$10 purchase at 12.5% goes to verification on a tie | a frozen card skips scoring | 100% fraud risk leads to decline. |
+| 3 | NaN returns "invalid" | a timeout returns "offline" | an unavailable service returns "offline". |
+| 4 | A successful request makes one call | a failed request is never retried | KeyError propagates. |
+| 5 | At 0% risk, \$999.99 is approved | \$1,000 requires verification | a frozen card is still declined. |
 
-Report the score by criterion, smallest reproducible failing inputs, expected versus actual results and one prioritized improvement. Separate observed failures from untested concerns. Do not supply a full solution unless requested.
+**Tests (15 points)**
+
+Give 5 points each for testing a boundary, a failure and the model calls in new cases.
+
+**Debrief (10 points)**
+
+Give 5 points for identifying a concrete risk and 5 for a measurable check or mitigation. If no answer is available, remove these 10 points from the possible total.
+
+Report the score for each row and the maximum possible score. For every confirmed failure, give the smallest input that reproduces it, what you expected and what happened. List untested concerns separately. Recommend one fix without writing the solution.
+
+</details>
