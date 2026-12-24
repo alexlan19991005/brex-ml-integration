@@ -1,6 +1,7 @@
 from client import Purchase, Decision, ModelClient, ModelUnavailable
 import math
 
+
 def _calculate_scenario_grid(p_fraud, item):
     false_decline_cost_cents = 800
     manual_review_cost_cents = 100
@@ -15,6 +16,7 @@ def _calculate_scenario_grid(p_fraud, item):
         ),
         "approve": (item.cents * p_fraud, 2),
     }
+
 
 def decide(item: Purchase, client: ModelClient) -> Decision:
     """Implement the contract in README.md."""
