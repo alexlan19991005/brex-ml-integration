@@ -1,4 +1,5 @@
 """Offline model contract. Supply a mapping keyed by immutable request objects."""
+
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -17,7 +18,7 @@ class Field:
 @dataclass(frozen=True)
 class Receipt:
     id: str
-    locked: tuple[str,...]
+    locked: tuple[str, ...]
 
 
 class ModelClient(Protocol):

@@ -42,7 +42,10 @@ class ReplayClient:
             "cost_tie": 0.035,
             "invalid_score": float("nan"),
             # Keep earlier demo IDs working for existing callers.
-            "a": 0.03, "b": 0.03, "c": 0.035, "bad": float("nan"),
+            "a": 0.03,
+            "b": 0.03,
+            "c": 0.035,
+            "bad": float("nan"),
         }
         if expense.expense_id not in scores:
             raise ModelUnavailable("no recording")
