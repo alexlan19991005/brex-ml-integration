@@ -36,13 +36,13 @@ class PolicyTests(unittest.TestCase):
     # Test whether a low-risk purchase just below the restricted threshold is approved, and at the threshold is challenged with reason restricted
     def test_boundary_high_amount_transaction(self):
         boundary_purchase_1 = Purchase("boundary_purchase_1", 99999, False)
-        client = ReplayClient({tie_purchase: 0})
+        client = ReplayClient({boundary_purchase_1: 0})
         actual1 = decide(boundary_purchase_1, client)
         self.assertEqual(actual1, Decision("approve", "cost"))
         self.assertEqual(client.calls, [boundary_purchase_1])
 
         boundary_purchase_2 = Purchase("boundary_purchase_2", 100000, False)
-        client = ReplayClient({tie_purchase: 0})
+        client = ReplayClient({boundary_purchase_2: 0})
         actual2 = decide(boundary_purchase_2, client)
         self.assertEqual(actual2, Decision("challenge", "restricted"))
         self.assertEqual(client.calls, [boundary_purchase_2])

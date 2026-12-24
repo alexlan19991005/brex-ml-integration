@@ -1,5 +1,5 @@
 from client import Purchase, Decision, ModelClient, ModelUnavailable
-
+import math
 
 def _calculate_scenario_grid(p_fraud, item):
     false_decline_cost_cents = 800
