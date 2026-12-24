@@ -1,4 +1,5 @@
 """Offline model contract. Supply a mapping keyed by immutable request objects."""
+
 from dataclasses import dataclass
 from typing import Protocol
 

@@ -1,4 +1,5 @@
 """Offline model contract. Supply a mapping keyed by immutable request objects."""
+
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -12,7 +13,7 @@ class Account:
     id: str
     limit: int
     balance: int
-    prior: float|None
+    prior: float | None
     age_days: int
 
 

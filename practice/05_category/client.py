@@ -1,4 +1,5 @@
 """Offline model contract. Supply a mapping keyed by immutable request objects."""
+
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -10,8 +11,8 @@ class ModelUnavailable(Exception):
 @dataclass(frozen=True)
 class Expense:
     id: str
-    allowed: tuple[str,...]
-    existing: str|None
+    allowed: tuple[str, ...]
+    existing: str | None
 
 
 @dataclass(frozen=True)
@@ -22,7 +23,7 @@ class Candidate:
 
 @dataclass(frozen=True)
 class Decision:
-    label: str|None
+    label: str | None
     reason: str
 
 

@@ -1,4 +1,5 @@
 """Offline model contract. Supply a mapping keyed by immutable request objects."""
+
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -17,13 +18,13 @@ class Pair:
 class Invoice:
     id: str
     cents: int
-    prior_ids: tuple[str,...]
+    prior_ids: tuple[str, ...]
 
 
 @dataclass(frozen=True)
 class Decision:
     action: str
-    match: str|None
+    match: str | None
     reason: str
 
 
