@@ -25,7 +25,7 @@ class PolicyTests(unittest.TestCase):
         actual = decide(high_Risk_purchase, client)
         self.assertEqual(actual, Decision("decline", "cost"))
         self.assertEqual(client.calls, [high_Risk_purchase])
-    
+
     def test_tie_breaking(self):
         tie_purchase = Purchase("tie_purchase", 1000, False)
         client = ReplayClient({tie_purchase: 0.125})
