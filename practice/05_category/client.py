@@ -1,48 +1,25 @@
-"""Offline model contract. Supply a mapping keyed by immutable request objects."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol
-
-
-class ModelUnavailable(Exception):
-    pass
 
 
 @dataclass(frozen=True)
-class Expense:
-    id: str
-    allowed: tuple[str, ...]
-    existing: str | None
-
-
-@dataclass(frozen=True)
-class Candidate:
+class Prediction:
     label: str
-    score: float
+    basis_points: int
 
 
 @dataclass(frozen=True)
-class Decision:
-    label: str | None
-    reason: str
+class Suggestion:
+    account: str
+    basis_points: int
 
 
-class ModelClient(Protocol):
-    def predict(self, item: Expense) -> tuple[Candidate, ...]:
-        """May raise TimeoutError or ModelUnavailable."""
-        ...
+class CategoryClient:
+    def __init__(self, scores: dict[str, tuple[Prediction, ...]]):
+        self.scores = scores
+        self.calls: list[str] = []
 
-
-class ReplayClient:
-    def __init__(self, records: dict[Expense, tuple[Candidate, ...] | Exception]):
-        self.records = records
-        self.calls: list[Expense] = []
-
-    def predict(self, item: Expense) -> tuple[Candidate, ...]:
-        self.calls.append(item)
-        value = self.records[item]
-        if isinstance(value, Exception):
-            raise value
-        return value
+    def predict(self, expense_id: str) -> tuple[Prediction, ...]:
+        self.calls.append(expense_id)
+        return self.scores[expense_id]

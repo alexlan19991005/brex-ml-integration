@@ -1,31 +1,26 @@
+from __future__ import annotations
+
 import unittest
 
-from client import Claim, Decision, ModelUnavailable, ReplayClient
-from policy import decide
+from client import Claim, Result, RiskClient, audit_bucket
+from policy import audit_claims
 
 
-class PolicyTests(unittest.TestCase):
-    def test_sample(self):
-        meal_claim = Claim("meal_claim", False)
-        exempt_claim = Claim("exempt_claim", True)
-        client = ReplayClient({meal_claim: 0.01})
-        actual = decide([meal_claim, exempt_claim], 10000, client)
-        self.assertEqual(
-            actual,
-            [
-                Decision("meal_claim", "review", "audit"),
-                Decision("exempt_claim", "approve", "exempt"),
-            ],
-        )
-        self.assertEqual(client.calls, [meal_claim])
+class AuditTests(unittest.TestCase):
+    def test_companies_can_reuse_claim_ids(self):
+        hotel = Claim("North", "42")
+        taxi = Claim("South", "42")
+        client = RiskClient({hotel: 0.20, taxi: 0.01})
+        actual = audit_claims([hotel, taxi], 0, client)
+        self.assertEqual(actual, [Result(hotel, "risk"), Result(taxi, "approve")])
 
-    def test_risk(self):
-        high_risk_claim = Claim("high_risk_claim", False)
-        client = ReplayClient({high_risk_claim: 0.05})
-        actual = decide([high_risk_claim], 0, client)
-        self.assertEqual(actual, [Decision("high_risk_claim", "review", "risk")])
-        self.assertEqual(client.calls, [high_risk_claim])
+    def test_risk_review_takes_priority_over_spot_check(self):
+        lunch = Claim("North", "lunch")
+        client = RiskClient({lunch: 0.05})
+        self.assertEqual(audit_claims([lunch], 10_000, client), [Result(lunch, "risk")])
 
-
-if __name__ == "__main__":
-    unittest.main()
+    def test_rate_ends_just_before_the_matching_bucket(self):
+        travel = Claim("North", "travel")
+        client = RiskClient({travel: 0.01})
+        actual = audit_claims([travel], audit_bucket(travel), client)
+        self.assertEqual(actual, [Result(travel, "approve")])

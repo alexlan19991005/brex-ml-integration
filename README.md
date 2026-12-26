@@ -1,56 +1,60 @@
 # Brex ML Integration Practice
 
-This repository contains nine 60-minute Python exercises to help you prepare for the Brex ML Integration interview.
+Practice connecting an existing ML model to a Python application. Each of these 16 independent exercises fits a 60-minute mock interview. The model clients run locally using sample responses. You can focus on the code around the model, from preparing its inputs to checking what the customer sees.
 
-Each exercise gives you a business problem and a Python client that returns simulated model predictions. Your job is to write and test a function called `decide` that uses those predictions to make a business decision. At minute 45, open the change request and adapt your code to the new rule.
+Use Python 3.10 or later. The exercises need only the standard library. These are original practice problems with synthetic data and fictional policies.
 
-You can start with any exercise. All nine run offline with Python 3.10 or later and the standard library. You don't need to train a model or install any packages.
-
-These are original practice scenarios with fictional policies and synthetic data.
+**Already finished 01–04?** Try [08](practice/08_audit/README.md) to debug a running application, [10](practice/10_velocity/README.md) to build model inputs and [14](practice/14_alerts/README.md) to handle events over time. Each starts from a different kind of code.
 
 <a name="eight-more-independent-ml-integration-mocks"></a>
-
 <a name="choose-a-mock"></a>
+<a name="choose-an-exercise"></a>
 
-## Choose an exercise
+## Choose what to practice
 
-| # | Area | Exercise | Decision to implement |
-|---|---|---|---|
-| 00 | Expense automation | [Expense routing](#00-expense-routing) | Approve an expense or send it to a reviewer. |
-| 01 | Risk | [Card authorization](practice/01_card_risk/README.md) | Approve a purchase, ask the cardholder to verify it, or decline it. |
-| 02 | Risk | [Fraud review queue](practice/02_review_queue/README.md) | Choose which transfers investigators should review with limited capacity. |
-| 03 | Underwriting | [Credit limit offers](practice/03_limit_offer/README.md) | Choose a profitable limit when default risk varies by offer. |
-| 04 | Underwriting | [Credit renewal](practice/04_renewal/README.md) | Decide whether to cut a limit using current and prior risk readings. |
-| 05 | Autofill | [Category autofill](practice/05_category/README.md) | Suggest a category or leave the field blank when candidates are too close. |
-| 06 | Autofill | [Receipt autofill](practice/06_receipt/README.md) | Fill reliable receipt fields while preserving user edits. |
-| 07 | Expense automation | [Duplicate invoices](practice/07_invoice/README.md) | Pay an invoice or flag it because the company may have paid it already. |
-| 08 | Expense automation | [Expense audit sampling](practice/08_audit/README.md) | Review high-risk expenses and spot-check a sample of the rest. |
+| Exercise | What you'll do |
+|---|---|
+| [00 · Expense routing](#00-expense-routing) | Compare the cost of automatic approval with manual review. |
+| [01 · Card authorization](practice/01_card_risk/README.md) | Approve, verify or decline a purchase. Handle ties and service failures. |
+| [02 · Fraud review queue](practice/02_review_queue/README.md) | Use limited investigation slots where they save the most money. |
+| [03 · Credit offers](practice/03_limit_offer/README.md) | Compare the profit of several limits under a lender's risk rules. |
+| [04 · Credit renewal](practice/04_renewal/README.md) | Use consecutive risk estimates to update a company's credit limit. |
+| [05 · Account suggestions](practice/05_category/README.md) | Combine taxi and train probabilities when both map to the same account. |
+| [06 · Receipt edits](practice/06_receipt/README.md) | Fill a receipt without undoing edits made while the model was running. |
+| [07 · Invoice matching](practice/07_invoice/README.md) | Resolve competing matches without using one payment twice. |
+| [08 · Audit incident](practice/08_audit/README.md) | Reproduce three customer complaints and fix a report that drops rows. |
+| [09 · Batch predictions](practice/09_batch/README.md) | Reassemble incomplete, out-of-order replies and retry missing vendors. |
+| [10 · Checkout history](practice/10_velocity/README.md) | Calculate the previous ten minutes of activity without using future data. |
+| [11 · Model migration](practice/11_migration/README.md) | Compare old and new prediction formats while keeping the live prediction intact. |
+| [12 · Fraud replay](practice/12_replay/README.md) | Compare review workloads and missed fraud once enough time has passed to confirm losses. |
+| [13 · Merchant lookup](practice/13_cascade/README.md) | Coordinate two providers and account for every paid call. |
+| [14 · Cash alerts](practice/14_alerts/README.md) | Track a shortfall across updates, duplicate deliveries and restarts. |
+| [15 · Cache review](practice/15_cache/README.md) | Write tests that expose a regression even though the current suite passes. |
 
-**First session?** Start with 00 in the repository root. For a short tour of all four areas, continue with 01, 03 and 05.
+## Run one exercise
 
-## Get started
-
-**Exercise 00** uses the files in the repository root. Read [the prompt below](#00-expense-routing), then run `python3 demo.py` to see the sample predictions. Remove `@unittest.skip` from [test_policy.py](test_policy.py) to enable both decision tests. Run `python3 -m unittest -v` from the root.
-
-**Exercises 01–08** each have their own folder. Open the exercise from the table and run its tests from that folder. To try exercise 01, run these commands from the repository root.
+For **01–15**, follow the link above and work inside that exercise's folder. For example, run these commands from the repository root to reproduce the audit incident.
 
 ```sh
-cd practice/01_card_risk
+cd practice/08_audit
 python3 -m unittest -v
 ```
 
-The decision tests raise `NotImplementedError` until you write `decide` in the exercise's `policy.py`. Running tests in the repository root checks only exercise 00.
+Each folder has its own `client.py` and tests. Run one folder at a time. Running tests at the repository root checks only exercise 00.
 
-## How to spend the 60 minutes
-
-| Minutes | What to do |
+| Starting point | What to expect |
 |---|---|
-| 0–8 | Read `client.py`. Ask what the score means, what mistakes cost and what happens if the service fails. |
-| 8–15 | Read the interviewer's answers. Work through two examples by hand and explain your assumptions. |
-| 15–35 | Implement `decide` in `policy.py`. Preserve the supplied interface. |
-| 35–45 | Extend `test_policy.py`. Check boundaries, failures and how often the model is called. |
-| 45–55 | Open the change request. Update the policy and rerun the tests. |
-| 55–60 | Answer the debrief aloud or in `NOTES.md`. Name one production risk and how you would detect it. |
+| 00 | Stay in the root. Run `python3 demo.py` and remove `@unittest.skip` in [test_policy.py](test_policy.py) to activate the decision tests. |
+| 01–04 | These folders already contain implementations. Read the prompt first if you want to attempt them independently. |
+| 05–07 and 09–14 | Starter tests reach `NotImplementedError` until you implement the requested function or method. |
+| 08 | Two tests fail and one passes. Add a test for the third complaint. |
+| 15 | The supplied test passes. Write tests that reproduce the reported problems before repairing the code. |
+
+## Run a 60-minute mock
+
+Take the first few minutes to read the code and ask the interviewer what you need to know. If you are practicing alone, say the questions aloud before opening the interviewer answers. Walk through one example by hand.
+
+Spend most of the hour implementing the task and testing it. Around minute 45, open the change request. Use the last five minutes to explain what could go wrong in production and how you would notice. Leave the scoring guide closed until you finish.
 
 <details>
 <summary>How to request an independent review</summary>

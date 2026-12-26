@@ -1,78 +1,52 @@
-# 07 · Duplicate invoices
+# 07 · Two invoices claim the same payment
 
-A vendor sends a \$100 invoice. Finance finds two earlier payments that might cover the same bill. Paying twice would waste \$100, but asking a person to check costs \$3.
+A bookkeeper imports invoices and bank payments. Two invoices look like they were paid by the same wire transfer. Linking both to that wire would make an unpaid bill disappear.
 
-Write `decide` to pay the invoice or send it to a reviewer. If you flag a likely duplicate, tell the reviewer which earlier payment to inspect.
+Write `reconcile` to return the invoice IDs the app can safely mark paid and the payment ID for each. Ask what counts as a convincing match and what to do when the evidence is tied.
 
-## Before you code · 0–8 minutes
-
-Can the list contain the current invoice or the same payment twice? How should several possible matches affect one payment decision? Try answering aloud before opening the rules.
-
-Read [client.py](client.py) and implement `decide` in [policy.py](policy.py). Keep the supplied data classes and leave the inputs unchanged. Everything runs offline with Python 3.10+ and the standard library.
+Open [client.py](client.py) for the supplied types and model behavior. Work in [policy.py](policy.py) and [test_policy.py](test_policy.py). Run `python3 -m unittest -v` from this directory.
 
 <details>
-<summary>What the interviewer tells you · 8–35 minutes</summary>
+<summary>Interviewer answers · open after asking your questions</summary>
 
-`decide(item: Invoice, client: ModelClient) -> Decision`
+Each invoice ID is unique. Its list names the payments that might cover it. One payment can settle only one invoice. Score each distinct listed pair once with `predict(invoice_id, payment_id)`. The client returns an integer from 0 to 100. It has no data for unlisted pairs.
 
-`item.cents` is the invoice amount in cents and is always greater than zero. Walk through `item.prior_ids` in order. Skip the invoice's own ID and keep only the first occurrence of each earlier ID. If nothing remains, return `Decision("pay", None, "clear")` without calling the model.
+Accept a pair only if it scores at least 80 **and** each side prefers the other over every alternative. A tie for the highest score on either side prevents that match. Evaluate all preferences against the same original list. Return a dictionary from invoice ID to payment ID. Omit unresolved invoices.
 
-For each remaining ID, call `client.predict(Pair(item.id, old_id))` once. The score estimates the chance that this earlier payment covered the new invoice. Stop on the first failed call or invalid score. Return `Decision("review", None, "offline")` for a failure or `Decision("review", None, "invalid")` for an invalid score. Discard any earlier match in either case.
+| Invoice | Wire | Check |
+|---|---:|---:|
+| Rent | 92 | 85 |
+| Supplies | 98 | No candidate |
 
-Use the **highest** probability as the duplicate risk. Adding scores could count the same bill twice. If scores tie, choose the earlier payment whose ID sorts first alphabetically.
+Both invoices rank the wire first. Supplies has the stronger claim to it. Rent prefers the wire over the check, so the first pass returns only `{"supplies": "wire"}`. An invoice with no candidates stays unresolved.
 
-A reviewer catches every duplicate for \$3. Paying a duplicate loses the entire invoice amount. If the expected loss from paying is at least \$3, return `Decision("review", best_match_id, "risk")`. Otherwise return `Decision("pay", None, "clear")`.
-
-### Walk through the example
-
-The list contains `"invoice_new"`, `"payment_02"`, `"payment_02"` and `"payment_01"`. Skip the invoice itself. Score payment 02 once, then payment 01. Both score 3%, so payment 01 wins the tie. The expected loss is 3% × \$100 = \$3. Review wins the cost tie, so return `Decision("review", "payment_01", "risk")`.
-
-### Working with the model
-
-Probabilities must be finite and between 0 and 1, inclusive. Use `Decimal(str(score))` for decimal comparisons so rounding cannot change a decision. Treat `TimeoutError` and `ModelUnavailable` as failed calls. Never retry. Let other exceptions, including `KeyError`, reach the caller.
+Show with tests that reversing the invoices does not change the matches. Include a tie between two invoices for the same payment.
 
 </details>
 
-## Test your decision · 35–45 minutes
-
-Run `python3 -m unittest -v` from this folder. Both starter tests in [test_policy.py](test_policy.py) raise `NotImplementedError` until you implement `decide`.
-
-Keep those tests and add at least four more, including a boundary case and a failed call. Check both the result and the calls the model received, in order. You can use a fake or `ReplayClient`. For a case that should skip the model, use `ReplayClient({})` and check that `client.calls` stays empty. An unexpected call will raise `KeyError`.
-
 <details>
-<summary>Change request · 45–55 minutes</summary>
+<summary>Change request · open after the first version works</summary>
 
-If a score is exactly `1.0`, block payment immediately, even for an invoice under \$3. Return `Decision("block", old_id, "exact")` for the first exact match. Never call the model again after a failure, an invalid score or an exact match.
+When `repeat=True`, the bookkeeper wants another pass after confirmed pairs are removed. Reconsider the remaining pairs together until a pass confirms nothing. The example now returns `{"supplies": "wire", "rent": "check"}`. Keep `repeat=False` as the default. Do not call the model again, even if a pair survives several passes.
 
 </details>
 
-## Debrief · 55–60 minutes
+### Discuss
 
-A duplicate can slip through if the earlier payment never appears in the list. How would you measure those misses separately from model errors?
-
-Answer aloud or in `NOTES.md`.
+Why might the bookkeeper prefer a few unresolved invoices to a larger set of less certain matches?
 
 <details>
-<summary>Scoring guide for the reviewer · 100 points</summary>
+<summary>Reviewer guide · open after the exercise</summary>
 
-Run the tests in this folder and try fresh inputs without editing the submission. Each of the first five rows has three checks worth 5 points each. For the original task alone, skip row 5 and score out of 85.
+Run the tests and try new inputs. Award each row only when all its checks pass. For a baseline review, omit the fifth row (85 possible points). If the discussion is unavailable, subtract 10 more from the maximum.
 
-| # | Check 1 | Check 2 | Check 3 |
-|---|---|---|---|
-| 1 | Skip the invoice's own ID | Score repeated IDs once | Pay if no comparisons remain |
-| 2 | For \$100, review at 3% | Pay at 2.9% | Pay even with two separate 2% matches |
-| 3 | The highest probability wins | The smaller ID wins an ordinary tie | Calls follow the order of first appearance |
-| 4 | Stop at an invalid score | Stop on timeout | A service failure discards earlier matches |
-| 5 | An exact match blocks even a \$1 invoice | Stop calling after the first exact match | A failure stops the search before a later exact match |
-
-**Tests (15 points)**
-
-Give 5 points each for testing a boundary, a failure and the model calls in new cases.
-
-**Debrief (10 points)**
-
-Give 5 points for identifying a concrete risk and 5 for a measurable check or mitigation. If no answer is available, remove these 10 points from the possible total.
-
-Report the score for each row and the maximum possible score. For every confirmed failure, give the smallest input that reproduces it, what you expected and what happened. List untested concerns separately. Recommend one fix without writing the solution.
+| Points | What to check |
+|---:|---|
+| 25 | The strongest candidate must be unique in both directions. A payment cannot be reused. |
+| 20 | Ties and low scores stay unresolved. A score of exactly 80 qualifies. |
+| 15 | Inputs can be reversed or contain duplicate candidates without changing the outcome or repeating calls. |
+| 15 | Tests include competition on the payment side, reordered inputs and an empty shortlist. |
+| 15 | Repeated passes resolve newly available matches, stop on ties and reuse scores. |
+| 10 | The answer to the discussion question uses a concrete example and explains its impact. |
 
 </details>

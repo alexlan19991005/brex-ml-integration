@@ -1,6 +1,12 @@
-from client import Pair, Invoice, Decision, ModelClient, ModelUnavailable
+from __future__ import annotations
+
+from client import Invoice, MatchClient
 
 
-def decide(item: Invoice, client: ModelClient) -> Decision:
-    """Implement the contract in README.md."""
+def reconcile(
+    invoices: list[Invoice],
+    client: MatchClient,
+    *,
+    repeat: bool = False,
+) -> dict[str, str]:
     raise NotImplementedError

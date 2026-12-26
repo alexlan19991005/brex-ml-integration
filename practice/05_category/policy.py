@@ -1,6 +1,13 @@
-from client import Expense, Candidate, Decision, ModelClient, ModelUnavailable
+from __future__ import annotations
+
+from client import CategoryClient, Suggestion
 
 
-def decide(item: Expense, client: ModelClient) -> Decision:
-    """Implement the contract in README.md."""
+def suggest_accounts(
+    expense_id: str,
+    account_by_label: dict[str, str],
+    client: CategoryClient,
+    *,
+    closed_accounts: frozenset[str] = frozenset(),
+) -> list[Suggestion]:
     raise NotImplementedError

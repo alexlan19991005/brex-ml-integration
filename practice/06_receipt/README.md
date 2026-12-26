@@ -1,84 +1,57 @@
-# 06 · Receipt autofill
+# 06 · The employee edited the receipt while the photo was processing
 
-An employee uploads a photo of a café receipt and has already confirmed the currency. The receipt reader thinks it found the merchant and total. Which fields can the app safely fill in?
+An employee uploads a receipt. Before the app reads the photo, she types a merchant name and then clears it. The merchant box looks empty again. Should the app put the name back?
 
-Write `decide` to return a dictionary containing only the changes the app should make.
+Write `build_patch` to return only the changes the app may safely apply. Ask how the form records edits and whether a bad reading should prevent other fields from filling in.
 
-## Before you code · 0–8 minutes
-
-Which fields has the employee already confirmed? What makes a total valid? Can a good merchant suggestion survive a bad total? Try answering aloud before opening the rules.
-
-Read [client.py](client.py) and implement `decide` in [policy.py](policy.py). Keep the supplied data classes and leave the inputs unchanged. Everything runs offline with Python 3.10+ and the standard library.
+Open [client.py](client.py) for the supplied types and model behavior. Work in [policy.py](policy.py) and [test_policy.py](test_policy.py). Run `python3 -m unittest -v` from this directory.
 
 <details>
-<summary>What the interviewer tells you · 8–35 minutes</summary>
+<summary>Interviewer answers · open after asking your questions</summary>
 
-`decide(item: Receipt, client: ModelClient) -> dict[str, str]`
+The two snapshots always contain `merchant`, `currency` and `total`. Each field has its own revision number. Every edit increments that number, even if the user restores the original text.
 
-`item.locked` lists the fields the employee has confirmed. Never include those fields in the result. If all three fields below are locked, return `{}` without calling the model.
+| Field | At upload | Now | Reader suggests | Include in patch? |
+|---|---|---|---|---|
+| merchant | blank, rev 0 | blank, rev 2 | Cafe | No. The employee cleared it. |
+| currency | USD, rev 1 | USD, rev 1 | CAD | No. It already has a value. |
+| total | blank, rev 0 | blank, rev 0 | 7.50 at 98% | Yes. It is still untouched. |
 
-Otherwise call `client.predict(item)` once. Each `Field` contains a name, a text value and the model's confidence in that reading. Return `{}` if the call fails. Ignore unknown names, locked fields and invalid confidence scores.
+Return `{"total": "7.50"}` for this example. Leave both snapshots intact. Only an unchanged revision with empty text (`""`) in both snapshots is eligible. Skip the reader if no fields qualify. Otherwise fetch the image readings once with `predict(image_id)`.
 
-Remove spaces and other whitespace from both ends of each value before checking it.
+Trim each reading's text and ignore unknown fields or confidence outside [0, 1], including NaN. The reader can supply alternatives. Use the highest confidence **valid** value for each eligible field. Keep the first valid reading on a tie.
 
-| Field | Minimum confidence | What the app accepts |
-|---|---|---|
-| `merchant` | 0.80 | Any nonempty text. |
-| `currency` | 0.95 | Exactly `USD` or `CAD`. |
-| `total` | 0.98 | A positive amount like `7.50`. Use ASCII digits only, with at least one digit before the decimal point and exactly two after it. No signs or thousands separators. |
+- Merchant needs at least 0.80 confidence and nonempty text.
+- Currency needs at least 0.95 and exactly `USD` or `CAD`.
+- Total needs at least 0.98 and a positive amount written with ASCII digits, a period and exactly two decimal places. Require at least one digit before the period. Preserve the trimmed string.
 
-For each field, pick the valid reading with the highest confidence. If two valid readings tie, keep the first. Return the trimmed strings without reformatting them. Omit fields with no valid reading.
-
-### Walk through the example
-
-The employee locked `currency`. The reader returns `" Cafe "` at 0.80 and `"7.50"` at 0.98. Return `{"merchant": "Cafe", "total": "7.50"}`. If the reader had returned `"7.5"`, keep just the merchant.
-
-### Working with the model
-
-Confidence scores must be finite and between 0 and 1, inclusive. Use `Decimal(str(score))` for decimal comparisons so rounding cannot change a decision. Treat `TimeoutError` and `ModelUnavailable` as failed calls. Never retry. Let other exceptions, including `KeyError`, reach the caller.
+The starter test covers a cleared merchant. Add a case where the employee changes the total while the reader is working. Check that a good merchant suggestion still appears. Include a test just below a confidence threshold.
 
 </details>
 
-## Test your decision · 35–45 minutes
-
-Run `python3 -m unittest -v` from this folder. Both starter tests in [test_policy.py](test_policy.py) raise `NotImplementedError` until you implement `decide`.
-
-Keep those tests and add at least four more, including a boundary case and a failed call. Check both the result and the calls the model received, in order. You can use a fake or `ReplayClient`. For a case that should skip the model, use `ReplayClient({})` and check that `client.calls` stays empty. An unexpected call will raise `KeyError`.
-
 <details>
-<summary>Change request · 45–55 minutes</summary>
+<summary>Change request · open after the first version works</summary>
 
-A total is useful only if the app knows the currency. Include the total only when the employee locked the currency or your result includes a valid currency. Check all readings first, since the reader might return the currency after the total. Keep the merchant either way.
+The app must know the currency before adding a total. Accept a total when the current currency is exactly USD or CAD, or when the patch itself adds a valid currency. Readings can arrive in either order. A user who cleared the currency has blocked autofill for it. Show what happens to the total and merchant in that case.
 
 </details>
 
-## Debrief · 55–60 minutes
+### Discuss
 
-Which mistakes would cost the company the most? How would you measure how often employees correct each field?
-
-Answer aloud or in `NOTES.md`.
+A user could edit the form again after you return the patch. Where would you check the revision before saving it?
 
 <details>
-<summary>Scoring guide for the reviewer · 100 points</summary>
+<summary>Reviewer guide · open after the exercise</summary>
 
-Run the tests in this folder and try fresh inputs without editing the submission. Each of the first five rows has three checks worth 5 points each. For the original task alone, skip row 5 and score out of 85.
+Run the tests and try new inputs. Award each row only when all its checks pass. For a baseline review, omit the fifth row (85 possible points). If the discussion is unavailable, subtract 10 more from the maximum.
 
-| # | Check 1 | Check 2 | Check 3 |
-|---|---|---|---|
-| 1 | Skip the model when all fields are locked | Preserve individual locked fields | Ignore unrecognized fields |
-| 2 | Trim the merchant name | Omit currency at 0.949 | Accept a valid total at 0.98 when currency is known |
-| 3 | Reject "0.00" | Reject "1e2" | Reject "7.5" |
-| 4 | Keep the first valid value on ties | Ignore invalid values even when they score highest | Return an empty dictionary on timeout |
-| 5 | Omit a total without currency | Allow a total with locked currency | Allow a total when a valid currency appears later |
-
-**Tests (15 points)**
-
-Give 5 points each for testing a boundary, a failure and the model calls in new cases.
-
-**Debrief (10 points)**
-
-Give 5 points for identifying a concrete risk and 5 for a measurable check or mitigation. If no answer is available, remove these 10 points from the possible total.
-
-Report the score for each row and the maximum possible score. For every confirmed failure, give the smallest input that reproduces it, what you expected and what happened. List untested concerns separately. Recommend one fix without writing the solution.
+| Points | What to check |
+|---:|---|
+| 25 | A changed revision blocks a suggestion even when both texts are blank. Existing text survives. |
+| 20 | Each field obeys its own format and confidence rules. Invalid alternatives do not hide valid ones. |
+| 15 | The patch contains only new values. Both snapshots survive and a completed form skips prediction. |
+| 15 | Tests cover an edit during processing, an invalid value and a confidence boundary. |
+| 15 | Totals require a usable currency regardless of reading order. A merchant can still be filled alone. |
+| 10 | The answer to the discussion question uses a concrete example and explains its impact. |
 
 </details>

@@ -1,31 +1,34 @@
+from __future__ import annotations
+
 import unittest
 
-from client import Pair, Invoice, Decision, ModelUnavailable, ReplayClient
-from policy import decide
+from client import Invoice, MatchClient
+from policy import reconcile
 
 
-class PolicyTests(unittest.TestCase):
-    def test_pair(self):
-        invoice = Invoice(
-            "invoice_new",
-            10000,
-            ("invoice_new", "payment_02", "payment_02", "payment_01"),
+class MatchingTests(unittest.TestCase):
+    def test_two_invoices_want_the_same_payment(self):
+        invoices = [
+            Invoice("rent", ("wire", "check")),
+            Invoice("supplies", ("wire",)),
+        ]
+        client = MatchClient(
+            {
+                ("rent", "wire"): 92,
+                ("rent", "check"): 85,
+                ("supplies", "wire"): 98,
+            }
         )
-        payment_01, payment_02 = Pair("invoice_new", "payment_01"), Pair(
-            "invoice_new", "payment_02"
+        self.assertEqual(reconcile(invoices, client), {"supplies": "wire"})
+        self.assertEqual(len(client.calls), 3)
+
+    def test_equal_scores_need_human_review(self):
+        client = MatchClient({("rent", "wire"): 95, ("rent", "check"): 95})
+        self.assertEqual(reconcile([Invoice("rent", ("wire", "check"))], client), {})
+
+    def test_repeated_candidate_counts_once(self):
+        client = MatchClient({("rent", "wire"): 80})
+        self.assertEqual(
+            reconcile([Invoice("rent", ("wire", "wire"))], client), {"rent": "wire"}
         )
-        client = ReplayClient({payment_01: 0.03, payment_02: 0.03})
-        actual = decide(invoice, client)
-        self.assertEqual(actual, Decision("review", "payment_01", "risk"))
-        self.assertEqual(client.calls, [payment_02, payment_01])
-
-    def test_empty(self):
-        self_only_invoice = Invoice("invoice_new", 100, ("invoice_new",))
-        client = ReplayClient({})
-        actual = decide(self_only_invoice, client)
-        self.assertEqual(actual, Decision("pay", None, "clear"))
-        self.assertEqual(client.calls, [])
-
-
-if __name__ == "__main__":
-    unittest.main()
+        self.assertEqual(client.calls, [("rent", "wire")])
