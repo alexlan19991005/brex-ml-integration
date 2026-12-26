@@ -58,11 +58,11 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(client.calls, [inval_output_acct2])
 
         inval_output_acct3 = Account("inval_output_acct3", 10000, 0, None, 0)
-        client = ReplayClient({inval_output_acct3: float('-inf')})
+        client = ReplayClient({inval_output_acct3: float("-inf")})
         actual = decide(inval_output_acct3, client)
         self.assertEqual(actual, Decision(10000, "invalid"))
         self.assertEqual(client.calls, [inval_output_acct3])
-    
+
     def test_model_reject_urgent(self):
         flag_account1 = Account("flag_account1", 10000, 0, 0.21, 0)
         flag_account2 = Account("flag_account2", 10000, 0, 0.0, 0)
@@ -102,6 +102,7 @@ class PolicyTests(unittest.TestCase):
 
         self.assertEqual(actual_flag_account3, Decision(9000, "cut"))
         self.assertEqual(client3.calls, [flag_account3])
+
 
 if __name__ == "__main__":
     unittest.main()
