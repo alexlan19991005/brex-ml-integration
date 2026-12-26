@@ -1,4 +1,4 @@
-# 14 · Stop sending the same cash warning every morning
+# 07 · Stop sending the same cash warning every morning
 
 A treasury team receives a warning whenever next week's projected cash balance is negative. The forecast stays negative for five days. The team wants one warning when the problem starts and one message when it ends.
 

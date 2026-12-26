@@ -1,6 +1,6 @@
-# 09 · Put model results back on the right expenses
+# 05 · Put model results back on the right expenses
 
-Finance uploads a card statement. The same café appears twice and the model sends predictions back in a different order. Yesterday the app labeled someone's coffee as a train ticket.
+A card statement lists a café, a railway and the same café again. The model returns the railway's category first. If the app assigns categories in the order they arrive, the employee's coffee shows up as travel.
 
 Build `categorize` so every row receives the right category. Ask how many vendors fit in a request, whether responses are complete and how the caller represents a missing result.
 
@@ -13,9 +13,14 @@ The input lists one vendor ID per expense. Return a list of category strings or 
 
 The API accepts a tuple of up to three distinct vendor IDs. Send each vendor once in order of first appearance, filling each request before starting the next one. The last request may be smaller. For empty input return `[]` without a call.
 
-| Input rows | Requests in order | Replies in order | Output rows |
-|---|---|---|---|
-| cafe, rail, cafe, inn, taxi | (cafe, rail, inn) then (taxi,) | inn → Hotel, cafe → Meals, then taxi → Travel | Meals, None, Meals, Hotel, Travel |
+Suppose the statement lists `["cafe", "rail", "cafe", "inn", "taxi"]`. The café appears twice, so these five expenses need four predictions.
+
+| Request | Vendors sent | What came back |
+|---|---|---|
+| First | cafe, rail, inn | inn → Hotel, cafe → Meals |
+| Second | taxi | taxi → Travel |
+
+The model skipped the railway. Return `["Meals", None, "Meals", "Hotel", "Travel"]`. Both café rows get the same category and the missing railway result stays in its own row.
 
 Each reported category is a nonempty string. Use only predictions for IDs in that particular request. If any ID appears more than once in a reply, discard every prediction for that ID, even if they agree. A timeout leaves the whole request unresolved. Keep every other usable result and finish the upload. No retries yet.
 

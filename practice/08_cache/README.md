@@ -1,6 +1,6 @@
-# 15 · A green test suite missed a bad model rollout
+# 08 · The tests pass, but customers still see old suggestions
 
-A company moved to version 2 of its accounting model. For a minute the app still displayed version 1 suggestions. After a brief outage, some merchants kept showing no suggestion even though the service had recovered.
+A company switched to a new model for suggesting expense accounts. For the next minute, the app still recommended the old account for a familiar merchant. After a brief outage, some merchants kept showing no suggestion even though the service had recovered.
 
 Start with a code review. Your first deliverable is a set of regression tests and a short explanation of the failures. **Leave the implementation alone during this part.** The existing test passes.
 
@@ -22,7 +22,7 @@ Reproduce the version mix-up, the expiry boundary and the outage independently. 
 </details>
 
 <details>
-<summary>Change request · open after the first version works</summary>
+<summary>Change request · open after reproducing the failures</summary>
 
 Now repair the implementation. Keep the public API unchanged. The team also needs `invalidate(self, company: str) -> None` when a company changes its ledger. Remove that company's saved answers for every version and merchant without calling the model. Prove other companies still get cache hits and that invalidating a missing company is harmless.
 

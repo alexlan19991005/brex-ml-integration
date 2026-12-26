@@ -1,4 +1,4 @@
-# 10 · Reconstruct what the fraud model knew at checkout
+# 06 · Reconstruct what the fraud model knew at checkout
 
 The fraud team is replaying card activity. Its model needs the count and total value of earlier attempts on this card in the last ten minutes. A replay that includes the purchase being scored makes even a customer's first purchase look suspicious.
 
