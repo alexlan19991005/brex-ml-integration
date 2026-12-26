@@ -34,7 +34,7 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(actual, ())
         self.assertEqual(client.calls, [transfer2])
 
-    # test order sorted correctly 
+    # test order sorted correctly
     def test_review_order(self):
         small_transfer = Transfer("small_transfer", 4000, False)
         large_transfer = Transfer("large_transfer", 5000, False)
@@ -42,7 +42,6 @@ class PolicyTests(unittest.TestCase):
         actual = decide([small_transfer, large_transfer], 2, client)
         self.assertEqual(actual, ("large_transfer", "small_transfer"))
         self.assertEqual(client.calls, [small_transfer, large_transfer])
-
 
     # test failure are handled properly
     def test_unavailable_model(self):
@@ -58,6 +57,7 @@ class PolicyTests(unittest.TestCase):
         actual = decide([transfer], 1, client)
         self.assertEqual(actual, ())
         self.assertEqual(client.calls, [transfer])
+
 
 if __name__ == "__main__":
     unittest.main()
