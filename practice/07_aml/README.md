@@ -1,10 +1,12 @@
 # 07 · Does a score of 85 warrant an investigation?
 
-An analyst on the anti-money laundering team sees two transfers with the same score of 85. One came from a small business. The other came from a large enterprise. Large enterprises often score above 85, but small businesses rarely do.
+An analyst on the anti-money laundering team sees three transfers that each scored 85. One came from a small business, one from a retailer and one from a large enterprise. Large enterprises often score above 85, but small businesses rarely do.
 
 The model measures how unusual a transfer looks. **A score of 85 does not mean an 85% chance of money laundering.** Scores can exceed 100.
 
-Write `screen` in [screen.py](screen.py). Recommend an action and show the analyst how many comparable transfers scored lower. Read [client.py](client.py) and [test_screen.py](test_screen.py). Ask who belongs in the comparison and what evidence the analyst needs before trusting it.
+Write `screen` in [screen.py](screen.py). Recommend an action and show the analyst how many comparable transfers scored lower.
+
+Read [client.py](client.py) and [test_screen.py](test_screen.py). Ask who belongs in the comparison and what evidence the analyst needs before trusting it.
 
 <details>
 <summary>What the interviewer tells you</summary>
@@ -13,7 +15,7 @@ Write `screen` in [screen.py](screen.py). Recommend an action and show the analy
 
 The caller supplies earlier scores in `history`, grouped by customer segment. Use only the requested segment. The current transfer is absent from the history. Ignore negative scores, NaN and either infinity. Keep repeated valid scores because each represents a separate transfer.
 
-You need at least 100 usable scores. If the group is missing or too small, return `Screening("insufficient", None, sample_size)` without calling the model. Use zero for a missing group.
+You need at least 100 usable scores. If the group is missing or too small, return `Screening("insufficient", None, sample_size)` without calling the model. Here `sample_size` counts only usable historical scores. Use zero for a missing group.
 
 Otherwise call `client.predict(transfer_id)` once. Count how many usable scores are **strictly lower** than the new score. Divide that count by the number of usable scores. Ties stay in the denominator.
 
@@ -46,7 +48,7 @@ The optional `recent` dictionary contains a separate, newer set of scores. Use t
 
 Otherwise compare each recent score with the original history. If at least 20% of those recent scores would trigger `"review"`, return `Screening("drift", None, sample_size)` without a model call. Keep the historical sample size. Never mix the two samples.
 
-For example, with 20 usable recent scores, four review-level scores trigger this check. Three do not.
+For example, suppose four of the last 20 transfers would have gone to review under the old rules. That is exactly 20%, so return `"drift"`. If only three would have gone to review, score the new transfer as usual.
 
 </details>
 

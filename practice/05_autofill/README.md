@@ -1,8 +1,8 @@
 # 05 · Should the app fill in the expense category?
 
-An employee pays for lunch with a company card. The model gives Restaurant a 45% chance and Coffee Shop a 30% chance. The employee's company records both as **Meals**. How confident should the app be that Meals is the right choice?
+An employee pays for lunch with a company card. The model estimates a 45% chance that the merchant is a restaurant and a 30% chance that it is a coffee shop. The company records both purchases under **Meals**. Should the app fill in Meals automatically?
 
-Write `recommend` in [autofill.py](autofill.py). The app can fill in one account, show a short list for the employee to choose from, or leave the field blank.
+Write `recommend` in [autofill.py](autofill.py). The company calls each expense category an account. Your function tells the app whether to fill in one account, offer choices or leave the field blank.
 
 Read [client.py](client.py) and [test_autofill.py](test_autofill.py). Before opening the rules, ask whether labels can overlap and what the app should do with a label that the company doesn't use.
 
@@ -26,15 +26,17 @@ If a label has no mapping, leave its probability unassigned. For example, if onl
 
 ### What the employee sees
 
-Rank distinct accounts that have positive probability. For ties, sort account names in ascending Python string order. If only one account qualifies, use zero for the second probability.
+Return `Recommendation(action, accounts)`. The second field is a tuple of account names.
+
+Rank distinct accounts that have positive probability, highest first. For ties, sort account names in ascending Python string order. If only one account qualifies, use zero for the second probability.
 
 | When to use it | What to return |
 |---|---|
 | The leader has at least 65% and leads by at least 40 percentage points. | Use `"fill"` with the leading account only. |
-| The leader has at least 40% but does not qualify for automatic entry. | Use `"suggest"` with up to two accounts, best first. |
+| The leader has at least 40% but does not qualify for automatic entry. | Use `"suggest"` with the top two accounts. If only one has positive probability, show that one alone. |
 | No account reaches 40%. | Return `Recommendation("blank", ())`. |
 
-For lunch, return `Recommendation("fill", ("Meals",))`. With a 65% versus 35% split, the lead is only 30 points. Show both choices instead.
+For lunch, return `Recommendation("fill", ("Meals",))`. Now consider a hotel stay. Hotel scores 65% and Transport scores 35%. Hotel leads by only 30 percentage points, so return `Recommendation("suggest", ("Hotel", "Transport"))`.
 
 ### When a prediction is unusable
 
